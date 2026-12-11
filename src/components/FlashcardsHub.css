@@ -51,6 +51,10 @@
   font-size: 0.82rem;
   font-weight: 700;
 }
+.flash-editor > header .flash-save-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .flash-editor-intro {
   display: flex;
   justify-content: space-between;

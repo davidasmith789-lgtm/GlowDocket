@@ -38,6 +38,7 @@ const blankDeck = () => ({
   cards: [blankCard(), blankCard()],
 });
 const currentTimestamp = () => Date.now();
+const hasBothCardSides = (card) => Boolean(card.front?.trim() && card.back?.trim());
 export default function FlashcardsHub({
   userId,
   courses = [],
@@ -63,6 +64,7 @@ export default function FlashcardsHub({
     [editor, setEditor] = useState(null),
     [dirty, setDirty] = useState(false),
     [saving, setSaving] = useState(false),
+    [saveError, setSaveError] = useState(""),
     [importing, setImporting] = useState(false),
     [importText, setImportText] = useState(""),
     [importRows, setImportRows] = useState([]),
@@ -79,7 +81,7 @@ export default function FlashcardsHub({
     [celebrating, setCelebrating] = useState(false),
     [shareDeck, setShareDeck] = useState(null),
     [shareEmail, setShareEmail] = useState("");
-  const saveTimer = useRef();
+  const editorSession = useRef(null);
   const rewardsCallbackRef = useRef(onRewards);
   rewardsCallbackRef.current = onRewards;
   const accountLevel = getGamificationLevel(profileSettings.totalXp);
@@ -209,6 +211,17 @@ export default function FlashcardsHub({
     addEventListener("beforeunload", leave);
     return () => removeEventListener("beforeunload", leave);
   }, [dirty]);
+  const openEditor = (deck) => {
+    editorSession.current = deck ? {
+      draft: deck,
+      saving: false,
+      savedCardIds: new Set(deck.id ? deck.cards.map((card) => card.id) : []),
+    } : null;
+    setEditor(deck);
+    setDirty(false);
+    setSaving(false);
+    setSaveError("");
+  };
   const openDeck = async (deck, mode = "edit") => {
     try {
       const c = await getSupabaseBrowserClient();
@@ -223,8 +236,7 @@ export default function FlashcardsHub({
       };
       if (mode === "study") return prepareStudy(d);
       if (mode === "view") return setViewer(d);
-      setEditor(d);
-      setDirty(false);
+      openEditor(d);
     } catch (e) {
       setNotice(e.message);
     }
@@ -237,31 +249,62 @@ export default function FlashcardsHub({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDeckId, onLaunchConsumed]);
   const save = useCallback(
-    async (d = editor) => {
-      if (!d || !d.title.trim() || !d.course_name.trim())
-        return setNotice("Deck title and course are required.");
-      if (d.cards.length > 500)
-        return setNotice("A deck cannot exceed 500 cards.");
+    async () => {
+      const session = editorSession.current;
+      if (!session || session.saving) return;
+      const draft = session.draft;
+      if (!draft.title.trim() || !draft.course_name.trim())
+        return setSaveError("Enter a deck title and course to save.");
+      if (draft.cards.length > 500)
+        return setSaveError("A deck cannot exceed 500 cards.");
+      const unfinishedCard = draft.cards.findIndex((card) =>
+        !hasBothCardSides(card) && (
+          session.savedCardIds.has(card.id) ||
+          [card.front, card.back, card.hint, card.explanation].some((value) => value?.trim())
+        )
+      );
+      if (unfinishedCard >= 0)
+        return setSaveError(`Finish both sides of card ${unfinishedCard + 1} or remove it to save.`);
+
+      const cards = draft.cards.filter(hasBothCardSides);
+      session.saving = true;
       setSaving(true);
+      setSaveError("");
+      let client;
       try {
-        const c = await getSupabaseBrowserClient();
+        client = await getSupabaseBrowserClient();
         const payload = {
-          ...d,
-          topic_tags: ["shared", "public"].includes(d.visibility)
-            ? buildFlashcardProfileTags(parseFlashcardTags(d.tags), publicProfile)
-            : stripFlashcardProfileTags(parseFlashcardTags(d.tags)),
-          cards: d.cards.map((x, i) => ({ ...x, position: i })),
+          ...draft,
+          topic_tags: ["shared", "public"].includes(draft.visibility)
+            ? buildFlashcardProfileTags(parseFlashcardTags(draft.tags), publicProfile)
+            : stripFlashcardProfileTags(parseFlashcardTags(draft.tags)),
+          cards: cards.map((card, position) => ({ ...card, position })),
         };
         delete payload.tags;
-        const { data, error } = await c.rpc("save_flashcard_deck", {
+        const { data, error } = await client.rpc("save_flashcard_deck", {
           deck_payload: payload,
         });
         if (error) throw error;
-        setEditor((x) => ({ ...x, id: data }));
-        setDirty(false);
-        setNotice("Deck saved.");
-        load();
-        const { data: rewards } = await c.rpc("flashcard_reward_summary");
+        if (editorSession.current !== session) return;
+        session.savedCardIds = new Set(cards.map((card) => card.id));
+        if (session.draft === draft) setDirty(false);
+        if (session.draft.id !== data) {
+          session.draft = { ...session.draft, id: data };
+          setEditor(session.draft);
+        }
+      } catch (error) {
+        if (editorSession.current === session && session.draft === draft) {
+          setSaveError(`Deck could not be saved. ${error?.message || "Try again."}`);
+        }
+        return;
+      } finally {
+        session.saving = false;
+        if (editorSession.current === session) setSaving(false);
+      }
+
+      void load();
+      try {
+        const { data: rewards } = await client.rpc("flashcard_reward_summary");
         if (rewards) {
           const unlocked = (rewards.badges || []).some(
             (id) => !(rewardSummary?.badges || []).includes(id),
@@ -273,24 +316,24 @@ export default function FlashcardsHub({
             setTimeout(() => setCelebrating(false), 1800);
           }
         }
-      } catch (e) {
-        setNotice(e.message);
-      } finally {
-        setSaving(false);
-      }
+      } catch { /* A reward refresh failure does not affect an already saved deck. */ }
     },
-    [editor, load, publicProfile, reduceMotion, rewardSummary?.badges],
+    [load, publicProfile, reduceMotion, rewardSummary?.badges],
   );
   useEffect(() => {
-    if (!dirty || !editor) return;
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => save(editor), 1200);
-    return () => clearTimeout(saveTimer.current);
-  }, [dirty, editor, save]);
-  const change = (key, value) => {
-    setEditor((x) => ({ ...x, [key]: value }));
+    if (!dirty || !editor || saving || saveError) return;
+    const timer = setTimeout(save, 1200);
+    return () => clearTimeout(timer);
+  }, [dirty, editor, save, saving, saveError]);
+  const updateEditor = (update) => {
+    const session = editorSession.current;
+    if (!session) return;
+    session.draft = update(session.draft);
+    setEditor(session.draft);
     setDirty(true);
+    setSaveError("");
   };
+  const change = (key, value) => updateEditor((deck) => ({ ...deck, [key]: value }));
   const toggleDeckStar = async (deck) => {
     const next = !deck.is_starred;
     setDecks((items) => items.map((item) => item.id === deck.id ? { ...item, is_starred: next } : item));
@@ -316,11 +359,10 @@ export default function FlashcardsHub({
     } catch (e) { setNotice(e.message); }
   };
   const cardChange = (id, key, value) => {
-    setEditor((x) => ({
+    updateEditor((x) => ({
       ...x,
       cards: x.cards.map((c) => (c.id === id ? { ...c, [key]: value } : c)),
     }));
-    setDirty(true);
   };
   const move = (i, d) => {
     const cards = [...editor.cards],
@@ -756,7 +798,7 @@ export default function FlashcardsHub({
           <button
             onClick={() => {
               setSummary(null);
-              setEditor(summary.deck);
+              openEditor(summary.deck);
             }}
           >
             Return to Deck
@@ -819,28 +861,29 @@ export default function FlashcardsHub({
         <main className="flash-editor">
           <header>
             <button
+              disabled={saving}
               onClick={() =>
                 dirty
                   ? askToConfirm(
                       "Leave with unsaved changes?",
                       "Changes that have not finished saving will be lost.",
-                      () => setEditor(null),
+                      () => openEditor(null),
                       "Leave Editor",
                     )
-                  : setEditor(null)
+                  : openEditor(null)
               }
             >
               ← My Decks
             </button>
             <div>
-              <span>
+              <span className="flash-save-status" role="status">
                 {saving
                   ? "Saving…"
-                  : dirty
+                  : saveError || (dirty || !editor.id
                     ? "Unsaved changes"
-                    : "All changes saved"}
+                    : "All changes saved")}
               </span>
-              <button onClick={() => save()}>Save</button>
+              <button disabled={saving} onClick={save}>Save</button>
             </div>
           </header>
           <section className="flash-editor-intro">
@@ -950,10 +993,16 @@ export default function FlashcardsHub({
             >
               Add Card
             </button>
-            <button onClick={() => prepareStudy(editor)}>Study Deck</button>
+            <button
+              disabled={!editor.id || dirty || saving}
+              onClick={() => prepareStudy({ ...editor, cards: editor.cards.filter(hasBothCardSides) })}
+            >
+              Study Deck
+            </button>
             {editor.id && (
               <button
                 className="btn-danger"
+                disabled={saving}
                 onClick={() =>
                   askToConfirm(
                     "Delete this deck?",
@@ -965,8 +1014,7 @@ export default function FlashcardsHub({
                           target_deck_id: editor.id,
                         });
                         if (error) throw error;
-                        setEditor(null);
-                        setDirty(false);
+                        openEditor(null);
                         setNotice("Deck deleted.");
                         load();
                       } catch (e) {
@@ -1173,7 +1221,7 @@ export default function FlashcardsHub({
           <div className="flash-header-actions">
             <button
               className="btn btn-primary"
-              onClick={() => setEditor(blankDeck())}
+              onClick={() => openEditor(blankDeck())}
             >
               Create Deck
             </button>
