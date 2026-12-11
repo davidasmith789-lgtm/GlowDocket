@@ -119,14 +119,17 @@ test("Community conversion is reviewed and only selected cards are saved", () =>
   assert.match(sql, /attach_deck_to_community_post/);
 });
 
-test("assignment links are normalized and unlinking does not delete decks", () => {
-  assert.match(assignment, /Link Existing Deck/);
-  assert.match(assignment, /Create New Deck/);
-  assert.match(sql, /unlink_assignment_flashcards/);
-  assert.doesNotMatch(
-    sql,
-    /delete from public\.flashcard_decks where linked_assignment_id/i,
-  );
+test("assignment links are managed in the deck editor and unlinking preserves decks", () => {
+  assert.match(hub, /Linked assignment\s*<select\s+value=\{editor\.linked_assignment_id \|\| ""\}\s+onChange=\{\(e\) => change\("linked_assignment_id", e\.target\.value\)\}/);
+  assert.match(hub, /<option value="">None<\/option>/);
+  assert.match(assignment, /rpc\("flashcard_assignment_decks", \{\s*target_assignment_id: String\(task\.id\)/);
+  assert.match(assignment, /onOpenDeck\(d\.id\)\}>Study Deck/);
+  assert.doesNotMatch(assignment, /Link Existing Deck|Create New Deck|Unlink Deck/);
+
+  const unlink = sql.match(/create or replace function public\.unlink_assignment_flashcards\(target_assignment_id text\)[\s\S]*?\$\$([\s\S]*?)\$\$;/i)?.[1];
+  assert.ok(unlink, "Expected the assignment unlink function");
+  assert.match(unlink, /update public\.flashcard_decks set linked_assignment_id=null where owner_id=auth\.uid\(\)\s*and linked_assignment_id=target_assignment_id/i);
+  assert.doesNotMatch(unlink, /\b(delete|truncate|drop)\b/i);
 });
 
 test("XP and badges are server controlled and idempotent", () => {

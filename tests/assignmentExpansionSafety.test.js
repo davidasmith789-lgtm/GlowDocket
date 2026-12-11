@@ -11,12 +11,12 @@ test("assignment expansion passes the flashcard component its required task cont
   assert.doesNotMatch(app, /<AssignmentFlashcards\s+assignment=/);
 });
 
-test("assignment flashcards fail closed when assignment data is unavailable", async () => {
+test("assignment flashcards skip loading without assignment data and hide empty panels", async () => {
   const component = await read("../src/components/AssignmentFlashcards.jsx");
 
   assert.match(component, /\{ task = \{\}, userId, onOpenDeck = \(\) => \{\} \}/);
   assert.match(component, /if \(!task\.id \|\| !userId\) return;/);
-  assert.match(component, /if \(!task\.id\) return null;/);
+  assert.match(component, /if \(!task\.id \|\| rows\.length === 0\) return null;/);
 });
 
 test("assignment cards use clean actions and stronger title hierarchy", async () => {
