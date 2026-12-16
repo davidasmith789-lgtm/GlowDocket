@@ -755,11 +755,13 @@
 }
 .flash-card-face strong {
   font-size: clamp(1.5rem, 5vw, 2.5rem);
+  line-height: 1.45;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .flash-card-face > span {
   max-width: 65ch;
+  line-height: 1.6;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
