@@ -211,6 +211,20 @@ For production, deploy to Preview first. Confirm the bucket remains private, sub
 
 The visible app version comes from `package.json` through Vite's existing build metadata. Increment `package.json` before a release when the public application version should change; Vercel commit/deployment metadata is recorded independently by the server.
 
+## Optional private assistant
+
+This feature is off by default. It is available in Account Settings only for the verified Supabase account identified by the server-side allowlist. The browser never receives an OpenAI key or the allowlist, and every status check and chat request verifies the active Supabase access token. The existing `/api/voice-assignments` function hosts the separate assistant route (`?feature=private-assistant`) to preserve Vercel function capacity; the existing voice behavior is unchanged.
+
+To enable it, configure the following **server-only** production environment variables in Vercel and redeploy:
+
+- `PRIVATE_ASSISTANT_EMAIL`: one verified account email address.
+- `PRIVATE_ASSISTANT_OPENAI_API_KEY`: a dedicated OpenAI API project key. Configure project usage alerts/rate limits and monitor API usage. ChatGPT subscriptions and chat history are separate from the API.
+- Existing `SUPABASE_URL` and `SUPABASE_SECRET_KEY` must be configured.
+
+Do not prefix any of these values with `VITE_`, and never commit actual credentials. Removing the allowlisted email disables the feature. The assistant uses the Responses API with bounded input and output, a fixed model, and `store: false`. Only the message and up to three recent exchanges are sent; the planner, attachments and existing ChatGPT chats are not accessed. Conversation text stays in React memory and is cleared when the assistant closes, the account changes, or Account Settings is left. There is no conversation database or browser-persisted history. OpenAI's API data handling policies still apply. The per-instance request limiter is best effort, not a distributed spending cap.
+
+Run `node --test tests/privateAssistant.test.js` and `npm run build`. Before production activation, use a preview deployment with a development key and confirm that the verified allowed account can open the assistant and send a follow-up, that leaving settings clears the conversation, and that an unrelated verified account, guest, invalid token, and unverified account cannot access the feature or invoke the API. Test both mobile and desktop; remove the development key after testing.
+
 ## Maintenance rules
 
 - Preserve localStorage and IndexedDB compatibility when changing persistence.

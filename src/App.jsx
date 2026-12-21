@@ -80,6 +80,7 @@ import CommunityHub from "./components/CommunityHub.jsx";
 import FlashcardsHub from "./components/FlashcardsHub.jsx";
 import FlashcardProfileSharingControls from "./components/FlashcardProfileSharingControls.jsx";
 import AssignmentFlashcards from "./components/AssignmentFlashcards.jsx";
+import PrivateAssistantSettings from "./components/PrivateAssistantSettings.jsx";
 import { getFocusTimeUpdate } from "./focusSessionUtils.js";
 import { getUniqueAssignmentMetadata } from "./assignmentMetadataUtils.js";
 import { startAdaptiveMotionMonitor } from "./adaptiveMotion.js";
@@ -11965,6 +11966,7 @@ function App() {
 
                 {settingsSection === "account" && (
                   CLOUD_SYNC_CONFIGURED && accountMode === "cloud" ? <>
+                    {(!isMobileUi || mobileSettingsOpen) && currentUser && accountEmailVerified && <PrivateAssistantSettings key={`${currentUser}:${accountEmail}`} accountId={currentUser} />}
                     <SettingsCard title="Preferred Name" description="What should GlowDocket call you? This can appear in friendly greetings and reminders, but it is never your sign-in or external identity." className="settings-section-wide account-top-card">
                       <form className="account-settings-form" onSubmit={handleAccountDisplayNameUpdate}>
                         <label htmlFor="account-display-name">Preferred name</label>
