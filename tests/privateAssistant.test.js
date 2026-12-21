@@ -65,7 +65,8 @@ test("authorized chat sends only sanitized messages to the fixed OpenAI endpoint
     assert.equal(request.store, false);
     assert.deepEqual(request.tools, []);
     assert.ok(request.max_output_tokens <= 1800);
-    assert.notEqual(request.model, "attacker-supplied");
+    assert.equal(request.model, "gpt-5.4-mini");
+    assert.deepEqual(request.reasoning, { effort: "none" });
     return { ok: true, json: async () => ({ status: "completed", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Let's review." }] }] }) };
   } });
   const res = await call(handler, { action: "chat", messages, model: "attacker-supplied", user: "pretend-owner" });

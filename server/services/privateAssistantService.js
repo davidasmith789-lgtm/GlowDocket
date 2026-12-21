@@ -1,6 +1,6 @@
 import process from "node:process";
 
-export const PRIVATE_ASSISTANT_MODEL = "gpt-5-mini";
+export const PRIVATE_ASSISTANT_MODEL = "gpt-5.4-mini";
 const MAX_MESSAGES = 7;
 const MAX_USER_LENGTH = 3000;
 const MAX_ASSISTANT_LENGTH = 10000;
@@ -90,7 +90,7 @@ export function createPrivateAssistantHandler({ authenticate, env = process.env,
           instructions: INSTRUCTIONS,
           input,
           store: false,
-          reasoning: { effort: "minimal" },
+          reasoning: { effort: "none" },
           max_output_tokens: 1800,
           tools: [],
         }),
