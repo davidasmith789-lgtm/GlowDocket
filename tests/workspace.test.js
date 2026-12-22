@@ -846,8 +846,11 @@ test("checklist details use one wrapping field with optional date controls", asy
   ]);
   assert.match(source, /mergeChecklistDetails\(storedChecklists\)/);
   assert.match(source, /<textarea className="checklist-item-text"/);
-  assert.ok(source.includes('input.style.resize = input.scrollHeight > input.clientHeight ? "vertical" : "none"'));
+  assert.ok(source.includes('input.style.resize = input.matches(":focus") || input.scrollHeight > input.clientHeight ? "vertical" : "none"'));
   assert.match(source, /new ResizeObserver\(measure\)/);
+  assert.ok(source.includes('input.addEventListener("focus", measure)'));
+  assert.ok(source.includes('input.addEventListener("blur", measure)'));
+  assert.ok(source.includes('if (!input.style.height && input.offsetWidth !== width)'));
   assert.doesNotMatch(source, /checklist-item-details|Checklist step title/);
   assert.match(source, /datesVisible && <div className="checklist-item-schedule"/);
   assert.match(source, /handleAddFieldSettingChange\("checklistDatesEnabled"/);

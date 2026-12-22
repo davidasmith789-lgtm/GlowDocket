@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import "./App.css";
+import { checklistFields, checklistOverrides, checklistPalette, checklistVariable, listColors, widgetColors } from "./checklistAppearance.js";
 import {
   formatChecklistCountdown,
   formatChecklistDate,
@@ -291,69 +292,62 @@ const SCHOOL_LEVEL_COPY = {
 };
 
 const COLOR_PERSONALIZATION_FIELDS = [
-  { key: "page", label: "Page background", group: "Foundations" },
-  { key: "surface", label: "Cards and surfaces", group: "Foundations" },
-  { key: "surfaceAlt", label: "Secondary surfaces", group: "Foundations" },
-  { key: "text", label: "Main text", group: "Foundations" },
-  { key: "muted", label: "Muted text", group: "Foundations" },
-  { key: "border", label: "Borders", group: "Foundations" },
-  { key: "focus", label: "Header outline", group: "Foundations" },
-  { key: "widgetSnap", label: "Widget snap outline", group: "Foundations" },
-  { key: "input", label: "Inputs", group: "Foundations" },
-  { key: "nav", label: "Navigation", group: "Foundations" },
-  { key: "task", label: "Assignment cards", group: "Assignment Viewing" },
-  { key: "dropdownHighlight", label: "Dropdown highlight", group: "Actions" },
-  { key: "modal", label: "Modals", group: "Assignment Viewing" },
-  { key: "backdrop", label: "Modal backdrop", group: "Assignment Viewing" },
-  { key: "primary", label: "Primary actions", group: "Actions" },
-  { key: "primaryText", label: "Primary button text", group: "Actions" },
-  { key: "secondary", label: "Secondary actions", group: "Actions" },
-  { key: "secondaryText", label: "Secondary button text", group: "Actions" },
-  { key: "success", label: "Success", group: "Actions" },
-  { key: "warning", label: "Warning", group: "Actions" },
-  { key: "warningText", label: "Warning text", group: "Actions" },
-  { key: "danger", label: "Danger", group: "Actions" },
-  { key: "dangerText", label: "Danger text", group: "Actions" },
-  { key: "priorityHigh", label: "High-priority cards", group: "Actions" },
-  { key: "link", label: "Links", group: "Actions" },
-  { key: "communityAccent", label: "Accent and buttons", group: "Community" },
+  { key: "page", label: "Page background", group: "Page and navigation" },
+  { key: "surface", label: "Cards and panels", group: "Page and navigation" },
+  { key: "surfaceAlt", label: "Secondary panel backgrounds", group: "Page and navigation" },
+  { key: "text", label: "Main text", group: "Page and navigation" },
+  { key: "muted", label: "Hints and secondary text", group: "Page and navigation" },
+  { key: "border", label: "Borders", group: "Page and navigation" },
+  { key: "focus", label: "Focus and header outlines", group: "Page and navigation" },
+  { key: "widgetSnap", label: "Widget placement guide", group: "Page and navigation" },
+  { key: "input", label: "Text box backgrounds", group: "Page and navigation" },
+  { key: "nav", label: "Navigation background", group: "Page and navigation" },
+  { key: "task", label: "Assignment cards", group: "Assignments and pop-ups" },
+  { key: "dropdownHighlight", label: "Highlighted menu option", group: "Buttons and messages" },
+  { key: "modal", label: "Pop-up backgrounds", group: "Assignments and pop-ups" },
+  { key: "backdrop", label: "Shading behind pop-ups", group: "Assignments and pop-ups" },
+  { key: "primary", label: "Main button background", group: "Buttons and messages" },
+  { key: "primaryText", label: "Main button text", group: "Buttons and messages" },
+  { key: "secondary", label: "Secondary button background", group: "Buttons and messages" },
+  { key: "secondaryText", label: "Secondary button text", group: "Buttons and messages" },
+  { key: "success", label: "Success messages", group: "Buttons and messages" },
+  { key: "warning", label: "Warning button background", group: "Buttons and messages" },
+  { key: "warningText", label: "Warning button text", group: "Buttons and messages" },
+  { key: "danger", label: "Delete button background", group: "Buttons and messages" },
+  { key: "dangerText", label: "Delete button text", group: "Buttons and messages" },
+  { key: "priorityHigh", label: "High-priority cards", group: "Buttons and messages" },
+  { key: "link", label: "Links", group: "Buttons and messages" },
+  { key: "communityAccent", label: "Buttons and highlights", group: "Community" },
   { key: "communityActionText", label: "Button text", group: "Community" },
   { key: "communityBackground", label: "Page and post background", group: "Community" },
   { key: "communityText", label: "Page and post text", group: "Community" },
-  { key: "flashcardAccent", label: "Accent and buttons", group: "Flashcards" },
+  { key: "flashcardAccent", label: "Buttons and highlights", group: "Flashcards" },
   { key: "flashcardActionText", label: "Button text", group: "Flashcards" },
   { key: "calendar", label: "Calendar background", group: "Calendar" },
   { key: "calendarText", label: "Calendar text", group: "Calendar" },
-  { key: "calendarSelected", label: "Selected date", group: "Calendar" },
-  { key: "calendarToday", label: "Today", group: "Calendar" },
-  { key: "calendarDropdownLogo", label: "Calendar Drop Down Logo", group: "Calendar" },
-  { key: "checklistSurface", label: "Checklist surface", group: "Checklists" },
-  { key: "checklistText", label: "Checklist text", group: "Checklists" },
-  { key: "checklistAccent", label: "Checklist accent", group: "Checklists" },
-  { key: "checklistPalette1", label: "Checklist swatch 1", group: "Checklists" },
-  { key: "checklistPalette2", label: "Checklist swatch 2", group: "Checklists" },
-  { key: "checklistPalette3", label: "Checklist swatch 3", group: "Checklists" },
-  { key: "checklistPalette4", label: "Checklist swatch 4", group: "Checklists" },
-  { key: "checklistPalette5", label: "Checklist swatch 5", group: "Checklists" },
-  { key: "heroStart", label: "Header gradient start", group: "Header" },
-  { key: "heroMiddle", label: "Header gradient middle", group: "Header" },
-  { key: "heroEnd", label: "Header gradient end", group: "Header" },
+  { key: "calendarSelected", label: "Selected date background", group: "Calendar" },
+  { key: "calendarToday", label: "Today’s highlight", group: "Calendar" },
+  { key: "calendarDropdownLogo", label: "Calendar dropdown icon", group: "Calendar" },
+  ...checklistFields.map(([key, label]) => ({ key, label, group: "Checklists" })),
+  { key: "heroStart", label: "Header starting color", group: "Header" },
+  { key: "heroMiddle", label: "Header middle color", group: "Header" },
+  { key: "heroEnd", label: "Header ending color", group: "Header" },
   { key: "heroText", label: "Header text", group: "Header" },
   { key: "logoBackground", label: "Logo background", group: "Logo" },
-  { key: "logoGradientStart", label: "Gradient start", group: "Logo" },
-  { key: "logoGradientEnd", label: "Gradient end", group: "Logo" },
+  { key: "logoGradientStart", label: "Starting color", group: "Logo" },
+  { key: "logoGradientEnd", label: "Ending color", group: "Logo" },
   { key: "logoStar", label: "Star", group: "Logo" },
   { key: "logoGlow", label: "Star glow", group: "Logo" },
   { key: "logoSpeedLines", label: "Speed lines", group: "Logo" },
 ];
 
 const CELEBRATION_COLOR_FIELDS = [
-  { key: "palette1", label: "Particle color 1", fallback: "#f43f5e" },
-  { key: "palette2", label: "Particle color 2", fallback: "#f59e0b" },
-  { key: "palette3", label: "Particle color 3", fallback: "#facc15" },
-  { key: "palette4", label: "Particle color 4", fallback: "#22c55e" },
-  { key: "palette5", label: "Particle color 5", fallback: "#06b6d4" },
-  { key: "palette6", label: "Particle color 6", fallback: "#a855f7" },
+  { key: "palette1", label: "Celebration color 1", fallback: "#f43f5e" },
+  { key: "palette2", label: "Celebration color 2", fallback: "#f59e0b" },
+  { key: "palette3", label: "Celebration color 3", fallback: "#facc15" },
+  { key: "palette4", label: "Celebration color 4", fallback: "#22c55e" },
+  { key: "palette5", label: "Celebration color 5", fallback: "#06b6d4" },
+  { key: "palette6", label: "Celebration color 6", fallback: "#a855f7" },
   { key: "accent", label: "Celebration border", fallback: "#8b5cf6" },
   { key: "toastBackground", label: "Message background", fallback: "#111827" },
   { key: "toastText", label: "Message text", fallback: "#ffffff" },
@@ -381,7 +375,7 @@ const CELEBRATION_STYLE_COLOR_FIELDS = {
 
 const CELEBRATION_STYLE_COLOR_LABELS = {
   stars: { palette3: "Star color" },
-  course: { palette1: "Course particle color" },
+  course: { palette1: "Course celebration color" },
   sparkles: { palette3: "Sparkle color" },
   ribbons: { palette1: "Ribbon color 1", palette6: "Ribbon color 2" },
   prism: { palette1: "Prism color 1", palette2: "Prism color 2", palette4: "Prism color 3", palette5: "Prism color 4", palette6: "Prism color 5" },
@@ -609,6 +603,7 @@ const getEffectiveThemeColors = (mode, customColors = {}) => {
   const savedColors = customColors || {};
   const defaults = THEME_COLOR_DEFAULTS[mode];
   const colors = { ...defaults, ...savedColors };
+  for (const [key, , fallback] of checklistFields) colors[key] ??= colors[fallback];
   if (!savedColors.communityAccent || savedColors.communityAccent === defaults.communityAccent) colors.communityAccent = savedColors.primary || defaults.primary;
   if (!savedColors.communityActionText || savedColors.communityActionText === defaults.communityActionText) colors.communityActionText = savedColors.primaryText || defaults.primaryText;
   if (!savedColors.flashcardAccent || savedColors.flashcardAccent === defaults.flashcardAccent) colors.flashcardAccent = savedColors.primary || defaults.primary;
@@ -674,9 +669,7 @@ const COLOR_CSS_VARIABLES = {
   calendarSelected: ["--calendar-selected"],
   calendarToday: ["--calendar-today"],
   calendarDropdownLogo: ["--calendar-dropdown-logo"],
-  checklistSurface: ["--checklist-surface"],
-  checklistText: ["--checklist-text"],
-  checklistAccent: ["--checklist-accent"],
+  ...Object.fromEntries(checklistFields.map(([key]) => [key, [checklistVariable(key)]])),
   checklistPalette1: ["--checklist-palette-1"],
   checklistPalette2: ["--checklist-palette-2"],
   checklistPalette3: ["--checklist-palette-3"],
@@ -1385,7 +1378,7 @@ const PERSONALIZATION_TIPS = [
   ["Change the app theme", "Pick a built-in or saved theme in Appearance. A theme changes the full color set, not your assignments or course colors."],
   ["Save your own theme", "Set up your colors in Full Color Studio, choose Make into theme, and give it a name. You can reuse it without rebuilding every color."],
   ["Full Color Studio", "Each group controls one part of GlowDocket. Changes show right away, so you can try colors before saving a custom theme."],
-  ["Text and background contrast", "If text gets hard to read after a color change, adjust Main text, Muted text, or the matching surface color in Full Color Studio."],
+  ["Text and background contrast", "If text gets hard to read after a color change, adjust Main text, Hints and secondary text, or the background color in Full Color Studio."],
   ["Course colors", "Course colors label assignments and calendar dots. They stay separate from the main app theme so each course remains easy to spot."],
   ["Checklist colors", "The checklist palette supplies quick color choices. You can still give one list its own custom color without changing the others."],
   ["Text size", "Text size grows the words and the nearby controls together. If a widget feels crowded afterward, resize that widget to give it more room."],
@@ -1819,22 +1812,25 @@ function ChecklistItemText({ value, onChange }) {
     let width = -1;
     const measure = () => {
       // Fit short entries automatically and leave longer ones resizable.
-      if (input.offsetWidth !== width) {
+      if (!input.style.height && input.offsetWidth !== width) {
         width = input.offsetWidth;
         const scrollTop = input.scrollTop;
-        const manualHeight = input.style.height;
-        input.style.height = "";
         input.rows = 1;
         while (input.rows < 3 && input.scrollHeight > input.clientHeight) input.rows++;
-        if (manualHeight && input.scrollHeight > input.clientHeight) input.style.height = manualHeight;
         input.scrollTop = scrollTop;
       }
-      input.style.resize = input.scrollHeight > input.clientHeight ? "vertical" : "none";
+      input.style.resize = input.matches(":focus") || input.scrollHeight > input.clientHeight ? "vertical" : "none";
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(input, { box: "border-box" });
-    return () => observer.disconnect();
+    input.addEventListener("focus", measure);
+    input.addEventListener("blur", measure);
+    return () => {
+      observer.disconnect();
+      input.removeEventListener("focus", measure);
+      input.removeEventListener("blur", measure);
+    };
   }, [value]);
 
   return (
@@ -2612,6 +2608,7 @@ function App() {
   const [colorTextDrafts, setColorTextDrafts] = useState({});
   const [themeSaveOpen, setThemeSaveOpen] = useState(false);
   const [newThemeName, setNewThemeName] = useState("");
+  const [appearanceListId, setAppearanceListId] = useState("");
   const [selectedChecklistId, setSelectedChecklistId] = useState(null);
   const [checklistSelectionMode, setChecklistSelectionMode] = useState(false);
   const [selectedChecklistIds, setSelectedChecklistIds] = useState([]);
@@ -8767,9 +8764,7 @@ function App() {
   const renderStandaloneChecklists = () => {
     const selectedList = checklists.find((list) => list.id === selectedChecklistId);
     const datesVisible = showChecklistDates(selectedList, userSettings);
-    const palette = [1, 2, 3, 4, 5].map((index) =>
-      userSettings.customColors?.[`checklistPalette${index}`] || THEME_COLOR_DEFAULTS[theme][`checklistPalette${index}`],
-    );
+    const palette = checklistPalette(userSettings, THEME_COLOR_DEFAULTS[theme]);
 
     if (!selectedList) {
       const orderedLists = [...checklists].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
@@ -8828,7 +8823,7 @@ function App() {
     }
 
     return (
-      <section className={`standalone-checklists checklist-editor${isMobileUi ? " mobile-checklist-fullscreen" : ""}`} style={{ "--active-list-color": selectedList.color, "--active-list-text": getContrastText(selectedList.color) }}>
+      <section className={`standalone-checklists checklist-editor${isMobileUi ? " mobile-checklist-fullscreen" : ""}`} style={{ ...checklistOverrides(selectedList.appearance), "--active-list-color": selectedList.color, "--active-list-text": getContrastText(selectedList.color) }}>
         <div className="checklist-editor-toolbar">
           {isMobileUi ? <button type="button" className="mobile-checklist-close" onClick={closeChecklist} aria-label="Back to checklists">‹</button> : <button type="button" className="btn btn-secondary" onClick={closeChecklist}>← Lists</button>}
           <label className="checklist-date-mode">
@@ -8847,7 +8842,21 @@ function App() {
         </div>
         <input className="checklist-title-input" value={selectedList.title} onChange={(event) => updateChecklist(selectedList.id, (list) => ({ ...list, title: event.target.value }))} aria-label="Checklist title" />
         <div className="checklist-color-row">
-          {palette.map((color) => <button type="button" key={color} className="checklist-color-swatch" style={{ backgroundColor: color }} onClick={() => updateChecklist(selectedList.id, (list) => ({ ...list, color }))} aria-label={`Use color ${color}`} />)}
+          {palette.map(({ id, color, name }) => (
+            <button type="button" key={id} className="checklist-color-swatch"
+              style={{ backgroundColor: color }} title={name.trim() || color}
+              aria-label={`Use ${name.trim() || color}`} aria-pressed={selectedList.color === color}
+              onClick={() => updateChecklist(selectedList.id, (list) => ({ ...list, color }))} />
+          ))}
+          <select className="checklist-named-color" aria-label="Choose a saved checklist color"
+            value={palette.find((choice) => choice.color === selectedList.color)?.id || ""}
+            onChange={(event) => {
+              const choice = palette.find((entry) => entry.id === event.target.value);
+              if (choice) updateChecklist(selectedList.id, (list) => ({ ...list, color: choice.color }));
+            }}>
+            <option value="" disabled>Custom color</option>
+            {palette.map((choice, index) => <option key={choice.id} value={choice.id}>{choice.name.trim() || `Color ${index + 1}`}</option>)}
+          </select>
           <label className="checklist-custom-color">Custom <input type="color" value={selectedList.color} onChange={(event) => updateChecklist(selectedList.id, (list) => ({ ...list, color: event.target.value }))} /></label>
         </div>
         <ChecklistEntry key={selectedList.id} onAdd={(lines) => handleAddChecklistItems(selectedList.id, lines)} />
@@ -9844,52 +9853,117 @@ function App() {
   const toggleColorStudio = () => isMobileUi
     ? toggleMobileSettingsCard("full-color-studio", "personalization")
     : setColorStudioOpen((open) => !open);
-  const renderThemeColorControls = (group) => (
-    <div className="color-control-grid">
-      {COLOR_PERSONALIZATION_FIELDS.filter((field) => field.group === group).map((field) => {
-        const value =
-          userSettings.customColors?.[field.key] ||
-          THEME_COLOR_DEFAULTS[theme][field.key];
-        const draftKey = `theme:${field.key}`;
-        return (
-          <label className="color-control" key={field.key}>
-            <span>{field.label}</span>
-            <div>
-              <input
-                type="color"
-                value={value}
-                onChange={(e) => {
-                  handleCustomColorChange(field.key, e.target.value);
-                  clearColorTextDraft(draftKey);
-                }}
-                aria-label={`${field.label} color`}
-              />
-              <input
-                type="text"
-                value={colorTextDrafts[draftKey] ?? value.toUpperCase()}
-                onChange={(e) => setColorTextDrafts((drafts) => ({
-                  ...drafts,
-                  [draftKey]: e.target.value,
-                }))}
-                onBlur={() => commitColorTextDraft(
-                  draftKey,
-                  value,
-                  (color) => handleCustomColorChange(field.key, color),
-                )}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                  if (e.key === "Escape") clearColorTextDraft(draftKey);
-                }}
-                maxLength={7}
-                spellCheck="false"
-                aria-label={`${field.label} hex color`}
-              />
-            </div>
-          </label>
-        );
-      })}
-    </div>
+  const renderColorControl = (label, draftKey, value, onColor) => (
+    <label className="color-control" key={draftKey}>
+      <span>{label}</span>
+      <div>
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => {
+            onColor(e.target.value);
+            clearColorTextDraft(draftKey);
+          }}
+          aria-label={`Choose color for ${label}`}
+        />
+        <input
+          type="text"
+          value={colorTextDrafts[draftKey] ?? value.toUpperCase()}
+          onChange={(e) => setColorTextDrafts((drafts) => ({
+            ...drafts,
+            [draftKey]: e.target.value,
+          }))}
+          onBlur={() => commitColorTextDraft(
+            draftKey,
+            value,
+            onColor,
+          )}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") clearColorTextDraft(draftKey);
+          }}
+          maxLength={7}
+          spellCheck="false"
+          aria-label={`Color code for ${label}`}
+        />
+      </div>
+    </label>
   );
+
+  const renderChecklistColors = (colors) => {
+    const palette = checklistPalette(userSettings, THEME_COLOR_DEFAULTS[theme]);
+    const extras = userSettings.extraChecklistColors || [];
+    const saveExtras = (next) => handleAddFieldSettingChange("extraChecklistColors", next);
+    const editChoice = (choice, changes) => {
+      if (!choice.builtIn) {
+        saveExtras(extras.map((entry) => entry.id === choice.id ? { ...entry, ...changes } : entry));
+      } else if (changes.color) {
+        handleCustomColorChange(choice.id, changes.color);
+      } else {
+        handleAddFieldSettingChange("checklistColorNames", { ...userSettings.checklistColorNames, [choice.id]: changes.name });
+      }
+    };
+    const target = checklists.find((list) => String(list.id) === appearanceListId);
+    const editPart = (key, value) => {
+      if (!target) return handleCustomColorChange(key, value);
+      updateChecklist(target.id, (list) => ({ ...list, appearance: { ...list.appearance, [key]: value } }));
+    };
+    return (
+      <div className="checklist-color-settings">
+        <h5>Colors for checklist cards</h5>
+        <p className="hint-text">Name a color, then pick it inside a checklist. Editing or removing a choice keeps existing cards the same color.</p>
+        <div className="checklist-choice-grid">
+          {palette.map((choice, index) => (
+            <div className="checklist-choice" key={choice.id}>
+              {renderColorControl(`Color ${index + 1}`, `choice:${choice.id}`, choice.color,
+                (color) => editChoice(choice, { color }))}
+              <input type="text" value={choice.name} maxLength={48} placeholder={`Color ${index + 1}`}
+                aria-label={`Name for color ${index + 1}`}
+                onChange={(event) => editChoice(choice, { name: event.target.value })} />
+              {!choice.builtIn && <button type="button" className="checklist-remove-choice"
+                aria-label={`Remove ${choice.name || choice.color}`} title="Remove color"
+                onClick={() => saveExtras(extras.filter((entry) => entry.id !== choice.id))}>&times;</button>}
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={() => saveExtras([...extras, {
+          id: crypto.randomUUID(), name: `Color ${palette.length + 1}`, color: colors.checklistAccent,
+        }])}>+ Add color</button>
+        <h5>Checklist widget</h5>
+        <div className="color-control-grid">
+          {widgetColors.map(([key, label]) => renderColorControl(label, `theme:${key}`, colors[key],
+            (value) => handleCustomColorChange(key, value)))}
+        </div>
+        <h5>Checklist items and buttons</h5>
+        <label className="checklist-color-target">Apply colors to
+          <select value={target?.id || ""} onChange={(event) => setAppearanceListId(event.target.value)}>
+            <option value="">All checklists</option>
+            {checklists.map((list) => <option key={list.id} value={list.id}>{list.title || "Untitled checklist"}</option>)}
+          </select>
+        </label>
+        <p className="hint-text">Individual checklists follow the shared colors until you change a color for that list.</p>
+        {target && Object.keys(target.appearance || {}).length > 0 && (
+          <button type="button" className="btn btn-secondary" onClick={() => updateChecklist(target.id,
+            (list) => ({ ...list, appearance: {} }))}>Use shared colors for this list</button>
+        )}
+        <div className="color-control-grid">
+          {listColors.map(([key, label]) => renderColorControl(label, `checklist:${target?.id || "all"}:${key}`,
+            target?.appearance?.[key] || colors[key], (value) => editPart(key, value)))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderThemeColorControls = (group) => {
+    const colors = getEffectiveThemeColors(theme, userSettings.customColors);
+    if (group === "Checklists") return renderChecklistColors(colors);
+    return (
+      <div className="color-control-grid">
+        {COLOR_PERSONALIZATION_FIELDS.filter((field) => field.group === group).map(({ key, label }) =>
+          renderColorControl(label, `theme:${key}`, colors[key], (value) => handleCustomColorChange(key, value)))}
+      </div>
+    );
+  };
   const openMobileSettingsSection = (sectionId) => {
     setStorageView(null);
     setSettingsSection(sectionId);
@@ -11678,7 +11752,7 @@ function App() {
                           <div className="color-control-grid">
                             {COLOR_PERSONALIZATION_FIELDS.filter((field) => field.group === "Logo").map((field) => {
                               const value = userSettings.customColors?.[field.key] || THEME_COLOR_DEFAULTS[theme][field.key];
-                              return <label className="color-control" key={`mobile-bookmark-${field.key}`}><span>{field.label}</span><div><input type="color" value={value} onChange={(event) => handleCustomColorChange(field.key, event.target.value)} aria-label={`Mobile bookmark ${field.label} color`} /><input type="text" value={value.toUpperCase()} readOnly aria-label={`Mobile bookmark ${field.label} hex color`} /></div></label>;
+                              return <label className="color-control" key={`mobile-bookmark-${field.key}`}><span>{field.label}</span><div><input type="color" value={value} onChange={(event) => handleCustomColorChange(field.key, event.target.value)} aria-label={`Mobile bookmark ${field.label} color`} /><input type="text" value={value.toUpperCase()} readOnly aria-label={`Mobile bookmark ${field.label} color code`} /></div></label>;
                             })}
                           </div>
                         </div>
@@ -11758,7 +11832,7 @@ function App() {
                     <div id="color-studio-content" className="settings-collapsible-content">
                       <div className="color-studio-intro">
                       <p className="hint-text">
-                        Personalize every major surface and action. Changes preview instantly and save to this profile.
+                        Change the colors of pages, buttons, and text. Changes appear immediately and save to your profile.
                       </p>
                         <button
                           type="button"
@@ -11839,7 +11913,7 @@ function App() {
                             {selectedCelebrationColorFields.map((field) => {
                               const value = selectedCelebrationColors[field.key] || field.fallback;
                               const draftKey = `celebration:${selectedCelebrationOption.id}:${field.key}`;
-                              return <label className="color-control" key={field.key}><span>{field.label}</span><div><input type="color" value={value} onChange={(event) => { handleCelebrationColorChange(field.key, event.target.value); clearColorTextDraft(draftKey); }} aria-label={`${field.label} color`} /><input type="text" value={colorTextDrafts[draftKey] ?? value.toUpperCase()} onChange={(event) => setColorTextDrafts((drafts) => ({ ...drafts, [draftKey]: event.target.value }))} onBlur={() => commitColorTextDraft(draftKey, value, (color) => handleCelebrationColorChange(field.key, color))} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") clearColorTextDraft(draftKey); }} maxLength={7} spellCheck="false" aria-label={`${field.label} hex color`} /></div></label>;
+                              return <label className="color-control" key={field.key}><span>{field.label}</span><div><input type="color" value={value} onChange={(event) => { handleCelebrationColorChange(field.key, event.target.value); clearColorTextDraft(draftKey); }} aria-label={`${field.label} color`} /><input type="text" value={colorTextDrafts[draftKey] ?? value.toUpperCase()} onChange={(event) => setColorTextDrafts((drafts) => ({ ...drafts, [draftKey]: event.target.value }))} onBlur={() => commitColorTextDraft(draftKey, value, (color) => handleCelebrationColorChange(field.key, color))} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") clearColorTextDraft(draftKey); }} maxLength={7} spellCheck="false" aria-label={`${field.label} color code`} /></div></label>;
                             })}
                           </div></>}
                         </>
@@ -11848,7 +11922,7 @@ function App() {
                   )}
                   <div className="color-studio-group">
                     <div className="settings-collapse-header settings-collapse-subheader">
-                      <h5>Course and category badges</h5>
+                      <h5>Course and category labels</h5>
                       <button
                         type="button"
                         className="settings-collapse-button settings-collapse-button-small"
@@ -11857,8 +11931,8 @@ function App() {
                           badges: openGroups.badges !== true,
                         }))}
                         aria-expanded={colorGroupsOpen.badges === true}
-                        aria-label={`${colorGroupsOpen.badges === true ? "Shrink" : "Enlarge"} Course and category badges`}
-                        title={`${colorGroupsOpen.badges === true ? "Shrink" : "Enlarge"} Course and category badges`}
+                        aria-label={`${colorGroupsOpen.badges === true ? "Shrink" : "Enlarge"} Course and category labels`}
+                        title={`${colorGroupsOpen.badges === true ? "Shrink" : "Enlarge"} Course and category labels`}
                       >
                         {colorGroupsOpen.badges === true ? "−" : "+"}
                       </button>
@@ -11879,7 +11953,7 @@ function App() {
                                 handleCourseColorChange(label, e.target.value);
                                 clearColorTextDraft(draftKey);
                               }}
-                              aria-label={`${label} badge color`}
+                              aria-label={`${label} label color`}
                             />
                             <input
                               type="text"
@@ -11899,7 +11973,7 @@ function App() {
                               }}
                               maxLength={7}
                               spellCheck="false"
-                              aria-label={`${label} badge hex color`}
+                              aria-label={`${label} label color code`}
                             />
                           </div>
                           </label>
@@ -12139,6 +12213,7 @@ function App() {
                       <p className="hint-text">Checklist reminders use the notification permission and reminder window under Reminders &amp; App.</p>
                     </SettingsCard>
                     <SettingsCard title="Checklist Appearance" defaultOpen description="These colors are shared with Full Color Studio. Changes save automatically.">
+                      <p className="hint-text">Click inside an item to show its resize handle. Drag the bottom-right corner to adjust the height. The handle stays visible if text is hidden.</p>
                       {renderThemeColorControls("Checklists")}
                     </SettingsCard>
                   </>
