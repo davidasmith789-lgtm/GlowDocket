@@ -832,7 +832,11 @@ test("checklist checkboxes keep a visible fixed size and stable grid alignment",
   assert.match(css, /\.standalone-checklist-items > li > input\[type="checkbox"\],[\s\S]*?appearance:\s*none;[^}]*width:\s*24px;[^}]*min-width:\s*24px;[^}]*height:\s*24px;[^}]*justify-self:\s*start;/s);
   assert.match(css, /\.standalone-checklist-items > li > input\[type="checkbox"\]:checked,[\s\S]*?background-image:\s*url\(/s);
   assert.match(source, /<input type="checkbox"[\s\S]*className="checklist-item-grip"/);
-  assert.match(css, /\.checklist-item-grip \{[^}]*grid-column: 5;[^}]*cursor: grab;/);
+  assert.match(css, /\.checklist-item-actions \{[^}]*grid-column: 4 \/ -1;/);
+  assert.match(css, /\.checklist-item-grip \{[^}]*cursor: grab;/);
+  assert.match(source, /className="checklist-item-actions">\s*\{datesVisible && item.dueDate && <div className="checklist-item-deadline".*\s*<button type="button" className="checklist-item-delete"/);
+  assert.match(css, /\.checklist-item-schedule:has\(\.is-empty\) \{ align-self: center;/);
+  assert.match(source, /<option value="true">On<\/option>\s*<option value="false">Off<\/option>/);
 });
 
 test("checklist details use one wrapping field with optional date controls", async () => {
@@ -842,6 +846,8 @@ test("checklist details use one wrapping field with optional date controls", asy
   ]);
   assert.match(source, /mergeChecklistDetails\(storedChecklists\)/);
   assert.match(source, /<textarea className="checklist-item-text"/);
+  assert.ok(source.includes('input.style.resize = input.scrollHeight > input.clientHeight ? "vertical" : "none"'));
+  assert.match(source, /new ResizeObserver\(measure\)/);
   assert.doesNotMatch(source, /checklist-item-details|Checklist step title/);
   assert.match(source, /datesVisible && <div className="checklist-item-schedule"/);
   assert.match(source, /handleAddFieldSettingChange\("checklistDatesEnabled"/);

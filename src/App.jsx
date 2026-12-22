@@ -1811,6 +1811,39 @@ function WorkspaceWidget({
   );
 }
 
+function ChecklistItemText({ value, onChange }) {
+  const inputRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    let width = -1;
+    const measure = () => {
+      // Fit short entries automatically and leave longer ones resizable.
+      if (input.offsetWidth !== width) {
+        width = input.offsetWidth;
+        const scrollTop = input.scrollTop;
+        const manualHeight = input.style.height;
+        input.style.height = "";
+        input.rows = 1;
+        while (input.rows < 3 && input.scrollHeight > input.clientHeight) input.rows++;
+        if (manualHeight && input.scrollHeight > input.clientHeight) input.style.height = manualHeight;
+        input.scrollTop = scrollTop;
+      }
+      input.style.resize = input.scrollHeight > input.clientHeight ? "vertical" : "none";
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(input, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [value]);
+
+  return (
+    <textarea className="checklist-item-text" ref={inputRef} value={value}
+      aria-label="Checklist item details" placeholder="Item details"
+      onChange={(event) => onChange(event.target.value)} />
+  );
+}
+
 function ChecklistEntry({ onAdd }) {
   const [draft, setDraft] = useState("");
   const lines = splitChecklistLines(draft);
@@ -8806,8 +8839,8 @@ function App() {
                 setChecklistDates(selectedList.id, mode === "default" ? null : mode === "true");
               }}>
               <option value="default">Default ({userSettings.checklistDatesEnabled === false ? "off" : "on"})</option>
-              <option value="true">Show</option>
-              <option value="false">Hide</option>
+              <option value="true">On</option>
+              <option value="false">Off</option>
             </select>
           </label>
           <button type="button" className={`checklist-pin-button${selectedList.pinned ? " active" : ""}`} onClick={() => updateChecklist(selectedList.id, (list) => ({ ...list, pinned: !list.pinned }))}>{selectedList.pinned ? "Unpin" : "Pin"}</button>
@@ -8832,9 +8865,8 @@ function App() {
               >
                 <input type="checkbox" checked={item.isDone} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "isDone", event.target.checked)} />
                 <div className="checklist-item-copy">
-                  <textarea className="checklist-item-text" rows={Math.max(1, (item.text || "").split("\n").length)}
-                    value={item.text || ""} aria-label="Checklist item details" placeholder="Item details"
-                    onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "text", event.target.value)} />
+                  <ChecklistItemText value={item.text || ""}
+                    onChange={(value) => handleUpdateChecklistItem(selectedList.id, item.id, "text", value)} />
                 </div>
                 {datesVisible && <div className="checklist-item-schedule">
                   <div className="checklist-item-date-fields">
@@ -8845,10 +8877,12 @@ function App() {
                     {item.dueDate && <button type="button" className="checklist-date-clear" onClick={() => handleClearChecklistItemDeadline(selectedList.id, item.id)} aria-label={`Clear due date for ${item.text}`}>Clear</button>}
                   </div>
                   {userSettings.checklistTimesEnabled && <input type="time" value={item.dueTime || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "dueTime", event.target.value)} aria-label={`Due time for ${item.text}`} />}
-                  {item.dueDate && <div className="checklist-item-deadline"><span>{formatChecklistCountdown(item, checklistNow)}</span></div>}
                 </div>}
-                <button type="button" className="checklist-item-delete" onClick={() => handleDeleteChecklistItem(selectedList.id, item.id)} aria-label={`Delete ${item.text}`}>×</button>
-                <button type="button" className="checklist-item-grip" aria-label={`Drag ${item.text || "checklist step"} to reorder`} title="Drag to reorder" onPointerDown={(event) => startChecklistTouchReorder(event, ".standalone-checklist-items li", item.id, (source, target) => handleReorderChecklistItem(selectedList.id, source, target))}>⋮⋮</button>
+                <div className="checklist-item-actions">
+                  {datesVisible && item.dueDate && <div className="checklist-item-deadline"><span>{formatChecklistCountdown(item, checklistNow)}</span></div>}
+                  <button type="button" className="checklist-item-delete" onClick={() => handleDeleteChecklistItem(selectedList.id, item.id)} aria-label={`Delete ${item.text}`}>&times;</button>
+                  <button type="button" className="checklist-item-grip" aria-label={`Drag ${item.text || "checklist step"} to reorder`} title="Drag to reorder" onPointerDown={(event) => startChecklistTouchReorder(event, ".standalone-checklist-items li", item.id, (source, target) => handleReorderChecklistItem(selectedList.id, source, target))}>&#x283F;</button>
+                </div>
               </li>
             ))}
           </ul>

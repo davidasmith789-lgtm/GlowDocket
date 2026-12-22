@@ -6783,7 +6783,17 @@ html[data-theme="dark"] {
   outline-offset: 2px;
 }
 .standalone-checklist-items > li > input[type="checkbox"] { grid-column: 1; grid-row: 1; margin-top: 5px; }
-.checklist-item-grip { grid-column: 5; grid-row: 1; align-self: center; width: 26px; height: 30px; padding: 0; border: 0; background: transparent; color: inherit; cursor: grab; font-weight: 900; letter-spacing: -0.15em; opacity: 0.65; touch-action: none; }
+.checklist-item-actions {
+  grid-column: 4 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-self: center;
+  justify-items: center;
+  align-items: center;
+  gap: 3px 2px;
+}
+.checklist-item-grip { width: 26px; height: 30px; padding: 0; border: 0; background: transparent; color: inherit; cursor: grab; font-weight: 900; letter-spacing: -0.15em; opacity: 0.65; touch-action: none; }
 .checklist-item-copy { grid-column: 2; grid-row: 1; min-width: 0; }
 .checklist-item-text {
   display: block;
@@ -6797,8 +6807,7 @@ html[data-theme="dark"] {
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  field-sizing: content;
-  resize: vertical;
+  resize: none;
 }
 .checklist-item-text:focus { background: var(--card-bg); color: var(--text-color); border-color: var(--focus-color); }
 .standalone-checklist-items li.is-done .checklist-item-text { opacity: 0.65; text-decoration: line-through; }
@@ -6833,20 +6842,31 @@ html[data-theme="dark"] {
 }
 .checklist-date-picker { position: relative; }
 .checklist-item-schedule input[type="time"] { width: 7rem; min-width: 0; min-height: 28px; padding: 2px; font-size: 0.78rem; }
-.checklist-date-picker.is-empty { width: 4.25em; }
+.checklist-item-schedule:has(.is-empty) { align-self: center; }
+.checklist-date-picker.is-empty { width: 4.25em; height: max(34px, 2rem); }
+.checklist-item-actions:has(.checklist-item-deadline) { align-self: start; padding-top: 2px; }
+.checklist-item-actions:has(.checklist-item-deadline) .checklist-item-delete {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
 .checklist-date-picker:focus-within { outline: 2px solid var(--focus-color); }
 .checklist-date-picker span { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .checklist-date-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .checklist-date-picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .checklist-date-picker input::-webkit-datetime-edit { opacity: 0; }
 .checklist-date-clear { color: var(--muted-text); font-size: 0.72rem; font-weight: 700; }
-.checklist-item-deadline { display: block; min-width: 0; text-align: left; }
-.checklist-item-deadline span { color: var(--muted-text); font-size: 0.72rem; font-weight: 750; }
-.checklist-item-delete { grid-column: 4; grid-row: 1; align-self: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--danger-color) 12%, transparent); color: var(--danger-color); cursor: pointer; }
+.checklist-item-deadline { grid-column: 1 / -1; min-width: 0; text-align: center; line-height: 1.1; }
+.checklist-item-deadline span { color: var(--muted-text); font-size: 0.68rem; font-weight: 750; }
+.checklist-item-delete { width: 30px; height: 30px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--danger-color) 12%, transparent); color: var(--danger-color); cursor: pointer; }
 
 @container (min-width: 480px) {
   .checklist-item-date-fields { grid-column: 1; grid-row: 1 / 3; }
-  .checklist-item-schedule > :is(input, .checklist-item-deadline) { grid-column: 2; }
+  .checklist-item-schedule > input { grid-column: 2; }
 }
 @container (max-width: 319px) {
   .App .checklist-editor .standalone-checklist-items > li {
@@ -6854,8 +6874,8 @@ html[data-theme="dark"] {
     padding-inline: 3px;
     column-gap: 2px;
   }
-  .checklist-item-copy, .checklist-item-schedule { grid-row: 1 / 3; }
-  .checklist-item-grip { grid-column: 4; grid-row: 2; }
+  .checklist-item-actions { grid-template-columns: 1fr; }
+  .checklist-item-deadline { overflow-wrap: anywhere; }
 }
 .checklist-date-settings { margin-top: 16px; }
 .checklist-date-settings h5 { margin: 0 0 6px; font-size: 0.95rem; }
@@ -6925,11 +6945,8 @@ html[data-theme="dark"] {
 .App:is(.text-size-large, .text-size-xlarge) .checklist-new-item textarea {
   flex: 1 1 14rem;
 }
-.App:is(.text-size-large, .text-size-xlarge) .checklist-item-delete,
-.App:is(.text-size-large, .text-size-xlarge) .checklist-item-grip {
-  min-width: 2.4em;
-  min-height: 2.4em;
-}
+.App:is(.text-size-large, .text-size-xlarge) .checklist-item-actions { min-width: 0; }
+.App:is(.text-size-large, .text-size-xlarge) .checklist-item-deadline { overflow-wrap: anywhere; }
 
 .personalization-tips-content { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .personalization-tips-content > input { width: 100%; margin: 10px 0; }
