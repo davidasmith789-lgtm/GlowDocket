@@ -90,8 +90,8 @@ test("empty checklist dates use a compact labeled picker", async () => {
     readFile(new URL("../src/App.css", import.meta.url), "utf8"),
   ]);
   assert.match(source, /checklist-date-picker\$\{item\.dueDate \? "" : " is-empty"\}/);
-  assert.match(source, /item\.dueDate \? formatChecklistDate\(item\) : "Select date"/);
-  assert.match(css, /\.checklist-date-picker\s*\{[^}]*width:\s*124px;/s);
+  assert.match(source, /item\.dueDate \? formatChecklistDate\(item\) : "Date"/);
+  assert.match(css, /\.checklist-date-picker\.is-empty\s*\{[^}]*width:\s*4\.25em;/s);
 });
 
 test("workload summaries support today, week, month, custom, and all remaining", () => {
@@ -822,32 +822,20 @@ test("checklist checkboxes keep a visible fixed size and stable grid alignment",
   assert.match(css, /\.standalone-checklist-items > li > input\[type="checkbox"\],[\s\S]*?appearance:\s*none;[^}]*width:\s*24px;[^}]*min-width:\s*24px;[^}]*height:\s*24px;[^}]*justify-self:\s*start;/s);
   assert.match(css, /\.standalone-checklist-items > li > input\[type="checkbox"\]:checked,[\s\S]*?background-image:\s*url\(/s);
   assert.match(source, /<input type="checkbox"[\s\S]*className="checklist-item-grip"/);
-  assert.match(css, /\.checklist-item-grip \{[^}]*grid-column: 6;[^}]*cursor: grab;/);
+  assert.match(css, /\.checklist-item-grip \{[^}]*grid-column: 5;[^}]*cursor: grab;/);
 });
 
-test("checklist steps support an optional persisted information body", async () => {
+test("checklist details use one wrapping field with optional date controls", async () => {
   const [source, css] = await Promise.all([
     readFile(new URL("../src/App.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/App.css", import.meta.url), "utf8"),
   ]);
-  assert.match(source, /text: trimmed, body: ""/);
-  assert.match(source, /className="checklist-item-details" defaultOpen=\{Boolean\(item\.body\)\}/);
-  assert.match(source, /handleUpdateChecklistItem\(selectedList\.id, item\.id, "body", event\.target\.value\)/);
-  assert.match(css, /\.checklist-item-details \{[^}]*grid-column: 1 \/ -1;/);
-  assert.match(css, /\.checklist-item-details textarea \{[^}]*width: 100%;[^}]*resize: vertical;/);
-  assert.match(css, /mobile-checklist-fullscreen \.checklist-item-details textarea \{[^}]*min-height: 96px;/);
-});
-
-test("checklist item names grow while editing and reset to their leading text on blur", async () => {
-  const [source, css] = await Promise.all([
-    readFile(new URL("../src/App.jsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/App.css", import.meta.url), "utf8"),
-  ]);
-  assert.match(source, /--checklist-item-name-width/);
-  assert.match(source, /onBlur=\{\(event\) => \{ event\.currentTarget\.scrollLeft = 0; \}\}/);
-  assert.match(css, /\.checklist-item-copy \{[^}]*width: clamp\(120px, var\(--checklist-item-name-width, 14ch\), 55cqw\);/);
-  assert.match(css, /\.checklist-item-text \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
-  assert.match(css, /\.checklist-item-text:focus \{ text-overflow: clip; \}/);
+  assert.match(source, /mergeChecklistDetails\(storedChecklists\)/);
+  assert.match(source, /<textarea className="checklist-item-text"/);
+  assert.doesNotMatch(source, /checklist-item-details|Checklist step title/);
+  assert.match(source, /datesVisible && <div className="checklist-item-schedule"/);
+  assert.match(source, /handleAddFieldSettingChange\("checklistDatesEnabled"/);
+  assert.match(css, /\.checklist-item-text \{[^}]*overflow-wrap: anywhere;/);
 });
 
 test("global text scaling reaches button labels and large text reflows dense widgets", async () => {

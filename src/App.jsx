@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import "./App.css";
 import {
@@ -6,6 +6,8 @@ import {
   formatChecklistDate,
   getChecklistDeadline,
   splitChecklistLines,
+  mergeChecklistDetails,
+  showChecklistDates,
 } from "./checklistUtils.js";
 import {
   canHideWidget,
@@ -150,6 +152,7 @@ const DEFAULT_USER_SETTINGS = {
   showCalendarCycleLabels: true,
   showCalendarTaskDots: true,
   calendarDayColors: { dates: {}, weekdays: {}, cycleDays: {}, entryNames: {} },
+  checklistDatesEnabled: true,
   checklistTimesEnabled: false,
   settingsSectionOrder: ["personalization", "assignments", "checklists", "calendar", "reminders", "cycle", "accessibility", "privacy", "storage"],
   mobileSettingsExpandedCards: {},
@@ -2356,7 +2359,7 @@ function App() {
     checklist: false,
   });
   const schoolLevelCopy = SCHOOL_LEVEL_COPY[userSettings.schoolLevel] || SCHOOL_LEVEL_COPY.high;
-  const [checklists, setChecklists] = useState(() => {
+  const [storedChecklists, setChecklists] = useState(() => {
     try {
       const stored = localStorage.getItem(checklistStorageKey);
       return stored ? JSON.parse(stored) : [];
@@ -2365,6 +2368,8 @@ function App() {
       return [];
     }
   });
+
+  const checklists = useMemo(() => mergeChecklistDetails(storedChecklists), [storedChecklists]);
 
   const refreshGoogleCalendarStatus = useCallback(async () => {
     if (accountMode !== "cloud" || !googleCalendarPreviewEnabled) return;
@@ -3321,13 +3326,14 @@ function App() {
           const difference = deadline.getTime() - now;
           const id = `${item.id}-${deadline.getTime()}`;
           if (difference < 0 || difference > windowMs || notified[id]) continue;
+          const firstLine = item.text?.split(/\r?\n/, 1)[0] || "Checklist item";
           const options = { body: `${list.title || "Checklist"} · due ${deadline.toLocaleString()}`, icon: "/glowdocket-icon-192.png", tag: `taskcabinet-checklist-${item.id}` };
           try {
             if (navigator.serviceWorker?.controller) {
               const registration = await navigator.serviceWorker.ready;
-              await registration.showNotification(displayName ? `${displayName}, ${item.text}` : `GlowDocket: ${item.text}`, options);
+              await registration.showNotification(displayName ? `${displayName}, ${firstLine}` : `GlowDocket: ${firstLine}`, options);
             } else {
-              new Notification(displayName ? `${displayName}, ${item.text}` : `GlowDocket: ${item.text}`, options);
+              new Notification(displayName ? `${displayName}, ${firstLine}` : `GlowDocket: ${firstLine}`, options);
             }
             notified[id] = new Date().toISOString();
           } catch (error) {
@@ -7035,7 +7041,7 @@ function App() {
 
   const handleAddChecklistItems = (listId, lines) => {
     const additions = lines.map((trimmed) => ({
-      id: crypto.randomUUID(), text: trimmed, body: "", isDone: false, dueDate: "", dueTime: "",
+      id: crypto.randomUUID(), text: trimmed, isDone: false, dueDate: "", dueTime: "",
     }));
     updateChecklist(listId, (list) => ({ ...list, items: [...(list.items || []), ...additions] }));
   };
@@ -8724,6 +8730,7 @@ function App() {
   };
   const renderStandaloneChecklists = () => {
     const selectedList = checklists.find((list) => list.id === selectedChecklistId);
+    const datesVisible = showChecklistDates(selectedList, userSettings);
     const palette = [1, 2, 3, 4, 5].map((index) =>
       userSettings.customColors?.[`checklistPalette${index}`] || THEME_COLOR_DEFAULTS[theme][`checklistPalette${index}`],
     );
@@ -8788,6 +8795,20 @@ function App() {
       <section className={`standalone-checklists checklist-editor${isMobileUi ? " mobile-checklist-fullscreen" : ""}`} style={{ "--active-list-color": selectedList.color, "--active-list-text": getContrastText(selectedList.color) }}>
         <div className="checklist-editor-toolbar">
           {isMobileUi ? <button type="button" className="mobile-checklist-close" onClick={closeChecklist} aria-label="Back to checklists">‹</button> : <button type="button" className="btn btn-secondary" onClick={closeChecklist}>← Lists</button>}
+          <label className="checklist-date-mode">
+            Due dates
+            <select value={String(selectedList.showDueDates ?? "default")}
+              onChange={(event) => {
+                const mode = event.target.value;
+                updateChecklist(selectedList.id, (list) => ({
+                  ...list, showDueDates: mode === "default" ? null : mode === "true",
+                }));
+              }}>
+              <option value="default">Default ({userSettings.checklistDatesEnabled === false ? "off" : "on"})</option>
+              <option value="true">Show</option>
+              <option value="false">Hide</option>
+            </select>
+          </label>
           <button type="button" className={`checklist-pin-button${selectedList.pinned ? " active" : ""}`} onClick={() => updateChecklist(selectedList.id, (list) => ({ ...list, pinned: !list.pinned }))}>{selectedList.pinned ? "Unpin" : "Pin"}</button>
         </div>
         <input className="checklist-title-input" value={selectedList.title} onChange={(event) => updateChecklist(selectedList.id, (list) => ({ ...list, title: event.target.value }))} aria-label="Checklist title" />
@@ -8801,7 +8822,7 @@ function App() {
             {(selectedList.items || []).map((item) => (
               <li
                 key={item.id}
-                className={item.isDone ? "is-done" : ""}
+                className={`${item.isDone ? "is-done" : ""}${datesVisible && !item.dueDate && !userSettings.checklistTimesEnabled ? " compact-date" : ""}`}
                 data-reorder-id={item.id}
                 draggable={!isMobileUi}
                 onDragStart={(event) => event.dataTransfer.setData("text/checklist-item", item.id)}
@@ -8809,26 +8830,24 @@ function App() {
                 onDrop={(event) => handleReorderChecklistItem(selectedList.id, event.dataTransfer.getData("text/checklist-item"), item.id)}
               >
                 <input type="checkbox" checked={item.isDone} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "isDone", event.target.checked)} />
-                <div className="checklist-item-copy" style={{ "--checklist-item-name-width": `${Math.max(14, Math.min(64, (item.text || "").length + 2))}ch` }}>
-                  <input className="checklist-item-text" value={item.text} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "text", event.target.value)} onBlur={(event) => { event.currentTarget.scrollLeft = 0; }} aria-label="Checklist step title" />
+                <div className="checklist-item-copy">
+                  <textarea className="checklist-item-text" rows={Math.max(1, (item.text || "").split("\n").length)}
+                    value={item.text || ""} aria-label="Checklist item details" placeholder="Item details"
+                    onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "text", event.target.value)} />
                 </div>
-                <div className="checklist-item-schedule">
+                {datesVisible && <div className="checklist-item-schedule">
                   <div className="checklist-item-date-fields">
                     <label className={`checklist-date-picker${item.dueDate ? "" : " is-empty"}`}>
-                      <span aria-hidden="true">{item.dueDate ? formatChecklistDate(item) : "Select date"}</span>
+                      <span aria-hidden="true">{item.dueDate ? formatChecklistDate(item) : "Date"}</span>
                       <input type="date" value={item.dueDate || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "dueDate", event.target.value)} aria-label={`Due date for ${item.text}`} />
                     </label>
                     {userSettings.checklistTimesEnabled && <input type="time" value={item.dueTime || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "dueTime", event.target.value)} aria-label={`Due time for ${item.text}`} />}
                   </div>
                   {item.dueDate && <div className="checklist-item-deadline"><span>{formatChecklistCountdown(item, checklistNow)}</span></div>}
                   {item.dueDate && <button type="button" className="checklist-date-clear" onClick={() => handleClearChecklistItemDeadline(selectedList.id, item.id)} aria-label={`Clear due date for ${item.text}`}>Clear</button>}
-                </div>
+                </div>}
                 <button type="button" className="checklist-item-delete" onClick={() => handleDeleteChecklistItem(selectedList.id, item.id)} aria-label={`Delete ${item.text}`}>×</button>
                 <button type="button" className="checklist-item-grip" aria-label={`Drag ${item.text || "checklist step"} to reorder`} title="Drag to reorder" onPointerDown={(event) => startChecklistTouchReorder(event, ".standalone-checklist-items li", item.id, (source, target) => handleReorderChecklistItem(selectedList.id, source, target))}>⋮⋮</button>
-                <details className="checklist-item-details" defaultOpen={Boolean(item.body)}>
-                  <summary>{item.body ? "More information" : "Add more information"}</summary>
-                  <textarea value={item.body || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "body", event.target.value)} placeholder="Add notes, instructions, links, or anything else about this step…" rows="3" aria-label={`More information for ${item.text || "checklist step"}`} />
-                </details>
               </li>
             ))}
           </ul>
@@ -12054,6 +12073,10 @@ function App() {
                 {settingsSection === "checklists" && (
                   <>
                     <SettingsCard title="Checklist Deadlines" description="Date-only checklist items are due at 11:59 PM in your local time.">
+                      <label className="settings-toggle settings-toggle-copy">
+                        <span><strong>Show due dates by default</strong><small>Override this in any checklist. Hiding dates keeps existing deadlines and reminders active.</small></span>
+                        <input type="checkbox" checked={userSettings.checklistDatesEnabled !== false} onChange={(event) => handleAddFieldSettingChange("checklistDatesEnabled", event.target.checked)} />
+                      </label>
                       <label className="settings-toggle settings-toggle-copy">
                         <span><strong>Optional item times</strong><small>Show a time field beside checklist dates. New items do not receive a time automatically.</small></span>
                         <input type="checkbox" checked={Boolean(userSettings.checklistTimesEnabled)} onChange={(event) => handleAddFieldSettingChange("checklistTimesEnabled", event.target.checked)} />

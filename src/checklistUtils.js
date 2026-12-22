@@ -1,3 +1,23 @@
+// Local profiles, imports and cloud sync can all supply legacy descriptions.
+export function mergeChecklistDetails(lists) {
+  return lists.map((list) => {
+    if (!list.items?.some((item) => typeof item.body === "string")) return list;
+    return {
+      ...list,
+      items: list.items.map((item) => {
+        if (typeof item.body !== "string") return item;
+        const { body, ...step } = item;
+        if (body.trim()) step.text = [step.text, body].filter(Boolean).join("\n");
+        return step;
+      }),
+    };
+  });
+}
+
+export function showChecklistDates(list, settings) {
+  return list?.showDueDates ?? (settings.checklistDatesEnabled !== false);
+}
+
 export function splitChecklistLines(text) {
   return text.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean);
 }

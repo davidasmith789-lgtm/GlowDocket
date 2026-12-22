@@ -34,7 +34,7 @@ export function activityGoogleEvent(entry, { includeNotes = false, returnUrl = "
 }
 
 export function checklistGoogleEvent(item, list, options = {}) {
-  const time = item.dueTime || ""; const base = { summary: `Due: ${item.text || "Checklist item"}`, description: managedDescription({ ...item, course: list.title, returnUrl: options.returnUrl }, options.includeNotes) };
+  const time = item.dueTime || ""; const base = { summary: `Due: ${item.text?.split(/\r?\n/, 1)[0] || "Checklist item"}`, description: managedDescription({ ...item, course: list.title, returnUrl: options.returnUrl }, options.includeNotes) };
   return time ? { ...base, start: { dateTime: localDateTime(item.dueDate, time), timeZone: options.timeZone }, end: { dateTime: addMinutes(localDateTime(item.dueDate, time), 15), timeZone: options.timeZone } } : { ...base, start: { date: item.dueDate }, end: { date: nextDate(item.dueDate) } };
 }
 
@@ -138,7 +138,7 @@ export function applyGoogleNativeUpdates({ tasks, calendarEvents, checklists }, 
       const start = googleDateTimeParts(update.fields.start, update.timeZone); const end = googleDateTimeParts(update.fields.end, update.timeZone);
       return { ...event, ...(typeof update.fields.summary === "string" ? { name: update.fields.summary } : {}), ...(start.date ? { date: start.date, time: start.time } : {}), ...(end.time ? { endDate: end.date, endTime: end.time } : {}), ...(start.allDay ? { endDate: "", endTime: "" } : {}), ...(typeof update.fields.location === "string" ? { location: update.fields.location } : {}), syncUpdatedAt: new Date().toISOString() };
     });
-    if (update.type === "checklist") nextChecklists = nextChecklists.map((list) => ({ ...list, items: (list.items || []).map((item) => { if (String(item.id) !== update.id) return item; const start = googleDateTimeParts(update.fields.start, update.timeZone); return { ...item, ...(typeof update.fields.summary === "string" ? { text: update.fields.summary.replace(/^Due:\s*/i, "") } : {}), ...(start.date ? { dueDate: start.date, dueTime: start.time } : {}), syncUpdatedAt: new Date().toISOString() }; }) }));
+    if (update.type === "checklist") nextChecklists = nextChecklists.map((list) => ({ ...list, items: (list.items || []).map((item) => { if (String(item.id) !== update.id) return item; const start = googleDateTimeParts(update.fields.start, update.timeZone); return { ...item, ...(typeof update.fields.summary === "string" ? { text: [update.fields.summary.replace(/^Due:\s*/i, ""), ...(item.text || "").split(/\r?\n/).slice(1)].join("\n") } : {}), ...(start.date ? { dueDate: start.date, dueTime: start.time } : {}), syncUpdatedAt: new Date().toISOString() }; }) }));
   }
   return { tasks: nextTasks, calendarEvents: nextEvents, checklists: nextChecklists };
 }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { activityGoogleEvent, applyGoogleNativeUpdates, assignmentGoogleEvent, assignmentGoogleSyncDisposition, buildGoogleCalendarItems, buildNativeUpdateConfirmations, classGoogleEvents, googleDateTimeParts, googleEventDateKey, googleEventsForDate } from "../src/googleCalendarUtils.js";
+import { checklistGoogleEvent, activityGoogleEvent, applyGoogleNativeUpdates, assignmentGoogleEvent, assignmentGoogleSyncDisposition, buildGoogleCalendarItems, buildNativeUpdateConfirmations, classGoogleEvents, googleDateTimeParts, googleEventDateKey, googleEventsForDate } from "../src/googleCalendarUtils.js";
 import { auditManagedAssignmentEvents, canCreateEvents, changedFields, cleanupManagedAssignmentDuplicates, completeIssueResolution, eventSnapshot, isManagedEvent, managedIdentityDecision, managedProjectionDecision, mergeSnapshots, providerIssueCategory, semanticallyEquivalentSnapshots, snapshotHash, synchronizeNativeItems, upsertEventMappings, verifyLegacyMappingIssues } from "../server/services/googleCalendarService.js";
 import { claimSyncJob, confirmNativeUpdates, continueSyncJob, finalizeSyncJob, markWebhookDirty } from "../api/google-calendar.js";
 
@@ -493,4 +493,16 @@ test("GC-4420 resolution retains history with the recurring-class cancellation r
   const calendar = { events: { async get() { return { data: { status: "cancelled" } }; } } }; const originalInfo = console.info; console.info = () => {};
   try { await verifyLegacyMappingIssues({ admin: { from: query }, userId: "user", calendar, diagnosticRef: "GC-4420", readOnly: false, resolutionReason: "orphaned_recurring_class_cancelled" }); } finally { console.info = originalInfo; }
   assert.equal(updates[0].resolution_reason, "orphaned_recurring_class_cancelled"); assert.ok(updates[0].resolved_at);
+});
+
+test("checklist calendar titles only sync the first line and preserve details on rename", () => {
+  const item = { id: "a", text: "Read\nPrivate notes\nMore", dueDate: "2026-12-22" };
+  const list = { title: "School", items: [item] };
+  const event = checklistGoogleEvent(item, list);
+  assert.equal(event.summary, "Due: Read");
+  assert.doesNotMatch(event.description, /Private notes/);
+  const updated = applyGoogleNativeUpdates({ checklists: [list] }, [
+    { type: "checklist", id: "a", fields: { summary: "Due: Study" } },
+  ]);
+  assert.equal(updated.checklists[0].items[0].text, "Study\nPrivate notes\nMore");
 });
