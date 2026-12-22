@@ -6993,6 +6993,23 @@ html[data-theme="dark"] {
 }
 .checklist-color-settings .color-control { padding: 7px; gap: 5px; min-width: 0; border-radius: 9px; font-size: 0.85rem; }
 .checklist-color-settings .color-control > div { grid-template-columns: 34px minmax(0, 1fr); gap: 6px; align-self: end; }
+/* Let each item-color row share its available width, including the last row. */
+.checklist-color-settings .checklist-parts-toolbar + .color-control-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.checklist-parts-toolbar + .color-control-grid > .color-control {
+  box-sizing: border-box;
+  flex: 1 1 10rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  gap: 5px;
+}
+.checklist-parts-toolbar + .color-control-grid > .color-control > span {
+  margin: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
 .checklist-color-settings .color-control input[type="color"] { width: 34px; height: 32px; }
 .checklist-color-settings .color-control input[type="text"] { padding: 4px 7px; min-height: 32px; font-size: 0.85rem; }
 @media (pointer: coarse) {
