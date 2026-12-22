@@ -1,5 +1,4 @@
 import process from "node:process";
-import { privateAssistantRoute } from "../server/services/privateAssistantRoute.js";
 
 /*
  * Optional Vercel server endpoint for recorded-audio transcription and parsing.
@@ -179,12 +178,6 @@ export default {
     const origin = request.headers.get("origin");
     if (origin && origin !== requestUrl.origin) {
       return json({ error: "Cross-origin requests are not accepted." }, 403);
-    }
-
-    // Group both authenticated assistant and legacy voice routes in one Vercel
-    // function to stay within the hosting plan's function-count limit.
-    if (requestUrl.searchParams.get("feature") === "private-assistant" || requestUrl.pathname === "/api/private-assistant") {
-      return privateAssistantRoute(request);
     }
 
     const contentLength = Number(request.headers.get("content-length"));
