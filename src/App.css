@@ -6903,16 +6903,33 @@ html[data-theme="dark"] {
   max-width: 4.75rem;
   padding-top: 0;
 }
+.checklist-appearance {
+  container: checklist-appearance / inline-size;
+  --appearance-gap: 20px;
+}
+.checklist-appearance .settings-collapse-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
 .checklist-appearance .settings-collapse-header h4 {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 14px;
+  display: grid;
+  gap: 3px;
+  text-align: left;
   margin: 0;
 }
-.checklist-appearance .settings-collapse-header .hint-text { margin: 0; font-weight: 400; }
+.checklist-appearance .settings-collapse-header .hint-text {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+}
+.checklist-appearance .settings-collapse-button { grid-column: 2; grid-row: 1; }
+.checklist-appearance .settings-collapsible-content { padding-top: 8px; }
 .checklist-color-settings { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .checklist-color-settings h5 { margin: 0; font-size: 1rem; }
+.checklist-appearance .checklist-color-settings h5 { font-size: 0.95rem; text-align: left; }
 .checklist-color-settings .hint-text { margin: 0; font-size: 0.82rem; line-height: 1.4; }
 .checklist-color-tips {
   display: grid;
@@ -6920,12 +6937,40 @@ html[data-theme="dark"] {
   gap: 5px 18px;
   padding-block: 5px;
 }
+.checklist-appearance .checklist-color-tips {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px var(--appearance-gap);
+  padding-block: 9px;
+  border-block: 1px solid var(--border-color);
+}
+.checklist-appearance .checklist-color-tips .hint-text { text-align: left; }
 .checklist-color-tips strong { margin-right: 4px; color: var(--text-color); }
+@container checklist-appearance (min-width: 50rem) {
+  .checklist-appearance .settings-collapse-header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--appearance-gap);
+  }
+  .checklist-appearance .settings-collapse-header h4 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--appearance-gap);
+    align-items: center;
+    font-size: 1.05rem;
+  }
+  .checklist-appearance .settings-collapse-header .hint-text { padding-right: 48px; }
+  .checklist-appearance .settings-collapse-button { justify-self: end; position: relative; }
+  .checklist-appearance .checklist-color-tips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .checklist-palette-toolbar, .checklist-parts-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 14px;
+}
+.checklist-appearance .checklist-palette-toolbar .btn {
+  min-height: 34px;
+  border-radius: 10px;
 }
 .checklist-color-settings :is(.checklist-palette-toolbar, .checklist-parts-toolbar) .btn {
   width: auto;
