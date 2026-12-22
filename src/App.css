@@ -373,7 +373,7 @@
   .mobile-checklist-fullscreen .checklist-color-row { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--surface-alt); }
   .mobile-checklist-fullscreen .checklist-color-swatch { width: 34px; height: 34px; }
   .mobile-checklist-fullscreen .checklist-new-item { position: sticky; z-index: 4; top: calc(61px + env(safe-area-inset-top, 0px)); padding: 10px 0; background: var(--page-bg); }
-  .mobile-checklist-fullscreen .checklist-new-item input,
+  .mobile-checklist-fullscreen .checklist-new-item textarea,
   .mobile-checklist-fullscreen .checklist-new-item button { min-height: 48px; }
   .mobile-checklist-fullscreen .standalone-checklist-items { gap: 8px; margin-top: 8px; padding-bottom: 18px; }
   .mobile-checklist-fullscreen .standalone-checklist-items li { grid-template-columns: 28px minmax(120px, auto) auto minmax(0, 1fr) 36px 26px; align-items: start; gap: 5px 6px; padding: 9px; border-radius: 13px; }
@@ -6765,7 +6765,8 @@ html[data-theme="dark"] {
 .checklist-color-swatch { width: 27px; height: 27px; padding: 0; border: 2px solid var(--border-color); border-radius: 50%; cursor: pointer; }
 .checklist-custom-color { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-text); font-size: 0.8rem; }
 .checklist-custom-color input { width: 34px; height: 28px; padding: 1px; }
-.checklist-new-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.checklist-new-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.checklist-new-item textarea { min-height: 42px; min-width: 0; line-height: 1.4; }
 .standalone-checklist-items { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .standalone-checklist-items li { display: grid; grid-template-columns: 28px minmax(120px, auto) auto minmax(0, 1fr) 30px 26px; align-items: start; gap: 5px 6px; padding: 8px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--checklist-surface); color: var(--checklist-text); }
 .standalone-checklist-items > li > input[type="checkbox"],
@@ -6849,7 +6850,7 @@ html[data-theme="dark"] {
 .App:is(.text-size-large, .text-size-xlarge) .checklist-new-item {
   display: flex;
 }
-.App:is(.text-size-large, .text-size-xlarge) .checklist-new-item input {
+.App:is(.text-size-large, .text-size-xlarge) .checklist-new-item textarea {
   flex: 1 1 14rem;
 }
 .App:is(.text-size-large, .text-size-xlarge) .checklist-item-delete,

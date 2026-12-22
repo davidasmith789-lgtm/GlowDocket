@@ -1,3 +1,7 @@
+export function splitChecklistLines(text) {
+  return text.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean);
+}
+
 /* Deadline parsing and display helpers for standalone checklist items. */
 export function getChecklistDeadline(item) {
   if (!item?.dueDate) return null;

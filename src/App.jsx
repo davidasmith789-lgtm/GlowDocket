@@ -5,6 +5,7 @@ import {
   formatChecklistCountdown,
   formatChecklistDate,
   getChecklistDeadline,
+  splitChecklistLines,
 } from "./checklistUtils.js";
 import {
   canHideWidget,
@@ -1805,6 +1806,37 @@ function WorkspaceWidget({
         </div>
       )}
     </section>
+  );
+}
+
+function ChecklistEntry({ onAdd }) {
+  const [draft, setDraft] = useState("");
+  const lines = splitChecklistLines(draft);
+  return (
+    <form className="checklist-new-item" onSubmit={(event) => {
+      event.preventDefault();
+      if (!lines.length) return;
+      onAdd(lines);
+      setDraft("");
+      event.currentTarget.elements.namedItem("checklistItem").focus();
+    }}>
+      <textarea
+        name="checklistItem"
+        aria-label="Add checklist items, one per line"
+        placeholder="Type or paste items, one per line"
+        rows={Math.min(5, draft.split("\n").length)}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.currentTarget.form.requestSubmit();
+        }}
+      />
+      <button type="submit" className="btn btn-primary" disabled={!lines.length}>
+        {lines.length > 1 ? "Add " + lines.length : "Add"}
+      </button>
+    </form>
   );
 }
 
@@ -7001,10 +7033,11 @@ function App() {
     window.addEventListener("pointercancel", stop);
   };
 
-  const handleAddChecklistItem = (listId, text) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    updateChecklist(listId, (list) => ({ ...list, items: [...(list.items || []), { id: crypto.randomUUID(), text: trimmed, body: "", isDone: false, dueDate: "", dueTime: "" }] }));
+  const handleAddChecklistItems = (listId, lines) => {
+    const additions = lines.map((trimmed) => ({
+      id: crypto.randomUUID(), text: trimmed, body: "", isDone: false, dueDate: "", dueTime: "",
+    }));
+    updateChecklist(listId, (list) => ({ ...list, items: [...(list.items || []), ...additions] }));
   };
 
   const handleUpdateChecklistItem = (listId, itemId, field, value) => {
@@ -8762,16 +8795,7 @@ function App() {
           {palette.map((color) => <button type="button" key={color} className="checklist-color-swatch" style={{ backgroundColor: color }} onClick={() => updateChecklist(selectedList.id, (list) => ({ ...list, color }))} aria-label={`Use color ${color}`} />)}
           <label className="checklist-custom-color">Custom <input type="color" value={selectedList.color} onChange={(event) => updateChecklist(selectedList.id, (list) => ({ ...list, color: event.target.value }))} /></label>
         </div>
-        <form className="checklist-new-item" onSubmit={(event) => {
-          event.preventDefault();
-          const input = event.currentTarget.elements.namedItem("checklistItem");
-          handleAddChecklistItem(selectedList.id, input.value);
-          input.value = "";
-          input.focus();
-        }}>
-          <input name="checklistItem" placeholder="Add a checklist item…" autoComplete="off" />
-          <button type="submit" className="btn btn-primary">Add</button>
-        </form>
+        <ChecklistEntry key={selectedList.id} onAdd={(lines) => handleAddChecklistItems(selectedList.id, lines)} />
         {(selectedList.items || []).length === 0 ? <p className="checklist-empty friendly-empty" role="status">This list is all clear. Add a step whenever you’re ready.</p> : (
           <ul className="standalone-checklist-items">
             {(selectedList.items || []).map((item) => (
