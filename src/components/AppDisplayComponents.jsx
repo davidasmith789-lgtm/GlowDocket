@@ -28,9 +28,11 @@ function toggleFromHeaderDoubleClick(event, toggle) {
   toggle();
 }
 
-export function SettingsCard({ title, description, className = "", children, collapsible = true }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const accordion = useContext(SettingsAccordionContext);
+export function SettingsCard({ title, description, className = "", children, collapsible = true, defaultOpen = false }) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const mobileAccordion = useContext(SettingsAccordionContext);
+  // Cards that start open on each visit keep their collapse state local.
+  const accordion = defaultOpen ? null : mobileAccordion;
   const cardId = toSettingsCardId(title);
   const expanded = !collapsible || (accordion?.isMobile ? accordion.isExpanded(cardId) : isOpen);
   const toggle = () => {

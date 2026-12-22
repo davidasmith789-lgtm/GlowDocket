@@ -185,7 +185,6 @@ const MOBILE_SETTINGS_FIRST_CARD = {
   personalization: "appearance",
   account: "preferred-name",
   assignments: "add-assignment-fields",
-  checklists: "checklist-deadlines",
   reminders: "install-glowdocket",
   calendar: "calendar-display",
   cycle: "school-day-cycle",
@@ -6899,6 +6898,10 @@ function App() {
     saveChecklistData(checklists.map((list) => list.id === listId ? updater(list) : list));
   };
 
+  const setChecklistDates = (listId, showDueDates) => {
+    updateChecklist(listId, (list) => ({ ...list, showDueDates }));
+  };
+
   const getChecklistGalleryPosition = (list, index) => ({
     column: Math.max(1, Number(list.galleryColumn) || index + 1),
     row: Math.max(1, Number(list.galleryRow) || 1),
@@ -8800,9 +8803,7 @@ function App() {
             <select value={String(selectedList.showDueDates ?? "default")}
               onChange={(event) => {
                 const mode = event.target.value;
-                updateChecklist(selectedList.id, (list) => ({
-                  ...list, showDueDates: mode === "default" ? null : mode === "true",
-                }));
+                setChecklistDates(selectedList.id, mode === "default" ? null : mode === "true");
               }}>
               <option value="default">Default ({userSettings.checklistDatesEnabled === false ? "off" : "on"})</option>
               <option value="true">Show</option>
@@ -9809,10 +9810,52 @@ function App() {
   const toggleColorStudio = () => isMobileUi
     ? toggleMobileSettingsCard("full-color-studio", "personalization")
     : setColorStudioOpen((open) => !open);
-  const openColorStudio = () => {
-    if (isMobileUi) setMobileSettingsCardExpanded("full-color-studio", true, "personalization");
-    else setColorStudioOpen(true);
-  };
+  const renderThemeColorControls = (group) => (
+    <div className="color-control-grid">
+      {COLOR_PERSONALIZATION_FIELDS.filter((field) => field.group === group).map((field) => {
+        const value =
+          userSettings.customColors?.[field.key] ||
+          THEME_COLOR_DEFAULTS[theme][field.key];
+        const draftKey = `theme:${field.key}`;
+        return (
+          <label className="color-control" key={field.key}>
+            <span>{field.label}</span>
+            <div>
+              <input
+                type="color"
+                value={value}
+                onChange={(e) => {
+                  handleCustomColorChange(field.key, e.target.value);
+                  clearColorTextDraft(draftKey);
+                }}
+                aria-label={`${field.label} color`}
+              />
+              <input
+                type="text"
+                value={colorTextDrafts[draftKey] ?? value.toUpperCase()}
+                onChange={(e) => setColorTextDrafts((drafts) => ({
+                  ...drafts,
+                  [draftKey]: e.target.value,
+                }))}
+                onBlur={() => commitColorTextDraft(
+                  draftKey,
+                  value,
+                  (color) => handleCustomColorChange(field.key, color),
+                )}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") clearColorTextDraft(draftKey);
+                }}
+                maxLength={7}
+                spellCheck="false"
+                aria-label={`${field.label} hex color`}
+              />
+            </div>
+          </label>
+        );
+      })}
+    </div>
+  );
   const openMobileSettingsSection = (sectionId) => {
     setStorageView(null);
     setSettingsSection(sectionId);
@@ -11741,50 +11784,7 @@ function App() {
                       {colorGroupsOpen[group] === true && (
                         <>
                         {group === "Logo" && <div className="logo-color-preview"><GlowDocketLogo label="Custom logo color preview" /><span>Logo preview</span></div>}
-                        <div className="color-control-grid">
-                        {COLOR_PERSONALIZATION_FIELDS.filter((field) => field.group === group).map((field) => {
-                          const value =
-                            userSettings.customColors?.[field.key] ||
-                            THEME_COLOR_DEFAULTS[theme][field.key];
-                          const draftKey = `theme:${field.key}`;
-                          return (
-                            <label className="color-control" key={field.key}>
-                              <span>{field.label}</span>
-                              <div>
-                                <input
-                                  type="color"
-                                  value={value}
-                                  onChange={(e) => {
-                                    handleCustomColorChange(field.key, e.target.value);
-                                    clearColorTextDraft(draftKey);
-                                  }}
-                                  aria-label={`${field.label} color`}
-                                />
-                                <input
-                                  type="text"
-                                  value={colorTextDrafts[draftKey] ?? value.toUpperCase()}
-                                  onChange={(e) => setColorTextDrafts((drafts) => ({
-                                    ...drafts,
-                                    [draftKey]: e.target.value,
-                                  }))}
-                                  onBlur={() => commitColorTextDraft(
-                                    draftKey,
-                                    value,
-                                    (color) => handleCustomColorChange(field.key, color),
-                                  )}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") e.currentTarget.blur();
-                                    if (e.key === "Escape") clearColorTextDraft(draftKey);
-                                  }}
-                                  maxLength={7}
-                                  spellCheck="false"
-                                  aria-label={`${field.label} hex color`}
-                                />
-                              </div>
-                            </label>
-                          );
-                        })}
-                        </div>
+                        {renderThemeColorControls(group)}
                         </>
                       )}
                     </div>
@@ -12072,7 +12072,7 @@ function App() {
 
                 {settingsSection === "checklists" && (
                   <>
-                    <SettingsCard title="Checklist Deadlines" description="Date-only checklist items are due at 11:59 PM in your local time.">
+                    <SettingsCard title="Checklist Deadlines" defaultOpen description="Date-only checklist items are due at 11:59 PM in your local time.">
                       <label className="settings-toggle settings-toggle-copy">
                         <span><strong>Show due dates by default</strong><small>Override this in any checklist. Hiding dates keeps existing deadlines and reminders active.</small></span>
                         <input type="checkbox" checked={userSettings.checklistDatesEnabled !== false} onChange={(event) => handleAddFieldSettingChange("checklistDatesEnabled", event.target.checked)} />
@@ -12081,11 +12081,31 @@ function App() {
                         <span><strong>Optional item times</strong><small>Show a time field beside checklist dates. New items do not receive a time automatically.</small></span>
                         <input type="checkbox" checked={Boolean(userSettings.checklistTimesEnabled)} onChange={(event) => handleAddFieldSettingChange("checklistTimesEnabled", event.target.checked)} />
                       </label>
+                      <div className="checklist-date-settings" role="group" aria-label="Due dates by checklist">
+                        <h5>Due dates by checklist</h5>
+                        {checklists.length === 0 && <p className="hint-text">Create a checklist to choose whether it shows due dates.</p>}
+                        {checklists.map((list) => {
+                          const name = list.title?.trim() || "Untitled checklist";
+                          return (
+                            <div className="checklist-date-row" key={list.id}>
+                              <label>
+                                <input type="checkbox" role="switch" checked={showChecklistDates(list, userSettings)}
+                                  onChange={(event) => setChecklistDates(list.id, event.target.checked)}
+                                  aria-label={`Show due dates for ${name}`} />
+                                <span>{name}</span>
+                              </label>
+                              {list.showDueDates == null
+                                ? <small>Default</small>
+                                : <button type="button" className="btn btn-secondary" aria-label={`Use default due dates for ${name}`}
+                                    onClick={() => setChecklistDates(list.id, null)}>Use default</button>}
+                            </div>
+                          );
+                        })}
+                      </div>
                       <p className="hint-text">Checklist reminders use the notification permission and reminder window under Reminders &amp; App.</p>
                     </SettingsCard>
-                    <SettingsCard title="Checklist Appearance" description="Use the curated palette, choose a custom color on any list, or edit every swatch in Full Color Studio.">
-                      <div className="checklist-settings-preview">{[1, 2, 3, 4, 5].map((index) => { const color = userSettings.customColors?.[`checklistPalette${index}`] || THEME_COLOR_DEFAULTS[theme][`checklistPalette${index}`]; return <span key={color} style={{ backgroundColor: color }} />; })}</div>
-                      <button type="button" className="btn btn-secondary" onClick={() => { setSettingsSection("personalization"); openColorStudio(); setColorGroupsOpen((groups) => ({ ...groups, Checklists: true })); }}>Open Checklist Color Studio</button>
+                    <SettingsCard title="Checklist Appearance" defaultOpen description="These colors are shared with Full Color Studio. Changes save automatically.">
+                      {renderThemeColorControls("Checklists")}
                     </SettingsCard>
                   </>
                 )}

@@ -15,3 +15,22 @@ test("single-panel settings stay open without a minimize control", () => {
   assert.match(componentsSource, /\{collapsible && \(/);
   assert.doesNotMatch(appSource.match(/<SettingsCard title="Add Email & Enable Cross-Device Sync"[^>]*>/)?.[0] || "", /collapsible=\{false\}/);
 });
+
+test("both checklist panels start open and retain their collapse controls", () => {
+  for (const title of ["Checklist Deadlines", "Checklist Appearance"]) {
+    assert.ok(appSource.includes(`<SettingsCard title="${title}" defaultOpen`));
+  }
+  assert.match(componentsSource, /useState\(defaultOpen\)/);
+});
+
+test("checklist settings and widget share date overrides and the studio color editor", () => {
+  const panel = appSource.split('settingsSection === "checklists" && (').at(-1).split('settingsSection === "reminders"')[0];
+  assert.match(panel, /checklists\.map\(\(list\)/);
+  assert.ok(panel.includes("checked={showChecklistDates(list, userSettings)}"));
+  assert.ok(panel.includes("setChecklistDates(list.id, event.target.checked)"));
+  assert.ok(panel.includes("setChecklistDates(list.id, null)"));
+  assert.ok(appSource.includes("setChecklistDates(selectedList.id,"));
+  assert.ok(panel.includes('renderThemeColorControls("Checklists")'));
+  assert.ok(appSource.includes("{renderThemeColorControls(group)}"));
+  assert.doesNotMatch(panel, /Open Checklist Color Studio/);
+});
