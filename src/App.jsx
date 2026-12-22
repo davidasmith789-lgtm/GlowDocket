@@ -9943,8 +9943,16 @@ function App() {
     };
     return (
       <div className="checklist-color-settings">
-        <h5>Colors for checklist cards</h5>
-        <p className="hint-text">Edit the name above a color, then pick it inside a checklist. Editing or removing a choice keeps existing cards the same color.</p>
+        <div className="checklist-color-tips">
+          <p className="hint-text"><strong>Colors</strong> Rename colors above the pickers. Existing cards keep their colors.</p>
+          <p className="hint-text"><strong>Resizing</strong> Click an item to resize it from the bottom right. Hidden text keeps the handle visible.</p>
+        </div>
+        <div className="checklist-palette-toolbar">
+          <h5>Colors for checklist cards</h5>
+          <button type="button" className="btn btn-secondary" onClick={() => saveExtras([...extras, {
+            id: crypto.randomUUID(), name: `Color ${palette.length + 1}`, color: colors.checklistAccent,
+          }])}>+ Add color</button>
+        </div>
         <div className="checklist-choice-grid">
           {palette.map((choice, index) => (
             renderColorControl(choice.name.trim() || `Color ${index + 1}`, `choice:${choice.id}`, choice.color,
@@ -9960,26 +9968,25 @@ function App() {
             )
           ))}
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => saveExtras([...extras, {
-          id: crypto.randomUUID(), name: `Color ${palette.length + 1}`, color: colors.checklistAccent,
-        }])}>+ Add color</button>
         <h5>Checklist widget</h5>
         <div className="color-control-grid">
           {widgetColors.map(([key, label]) => renderColorControl(label, `theme:${key}`, colors[key],
             (value) => handleCustomColorChange(key, value)))}
         </div>
-        <h5>Checklist items and buttons</h5>
-        <label className="checklist-color-target">Apply colors to
-          <select value={target?.id || ""} onChange={(event) => setAppearanceListId(event.target.value)}>
-            <option value="">All checklists</option>
-            {checklists.map((list) => <option key={list.id} value={list.id}>{list.title || "Untitled checklist"}</option>)}
-          </select>
-        </label>
-        <p className="hint-text">Individual checklists follow the shared colors until you change a color for that list.</p>
-        {target && Object.keys(target.appearance || {}).length > 0 && (
-          <button type="button" className="btn btn-secondary" onClick={() => updateChecklist(target.id,
-            (list) => ({ ...list, appearance: {} }))}>Use shared colors for this list</button>
-        )}
+        <div className="checklist-parts-toolbar">
+          <h5>Checklist items and buttons</h5>
+          <label className="checklist-color-target">Apply colors to
+            <select value={target?.id || ""} onChange={(event) => setAppearanceListId(event.target.value)}>
+              <option value="">All checklists</option>
+              {checklists.map((list) => <option key={list.id} value={list.id}>{list.title || "Untitled checklist"}</option>)}
+            </select>
+          </label>
+          <p className="hint-text">Each list uses shared colors until you customize it.</p>
+          {target && Object.keys(target.appearance || {}).length > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={() => updateChecklist(target.id,
+              (list) => ({ ...list, appearance: {} }))}>Use shared colors for this list</button>
+          )}
+        </div>
         <div className="color-control-grid">
           {listColors.map(([key, label]) => renderColorControl(label, `checklist:${target?.id || "all"}:${key}`,
             target?.appearance?.[key] || colors[key], (value) => editPart(key, value)))}
@@ -12246,8 +12253,7 @@ function App() {
                       </div>
                       <p className="hint-text">Checklist reminders use the notification permission and reminder window under Reminders &amp; App.</p>
                     </SettingsCard>
-                    <SettingsCard title="Checklist Appearance" defaultOpen className="settings-section-wide" description="These colors are shared with Full Color Studio. Changes save automatically.">
-                      <p className="hint-text">Click inside an item to show its resize handle. Drag the bottom-right corner to adjust the height. The handle stays visible if text is hidden.</p>
+                    <SettingsCard title="Checklist Appearance" defaultOpen className="settings-section-wide checklist-appearance" headerNote="Colors save automatically and sync with Full Color Studio.">
                       {renderThemeColorControls("Checklists")}
                     </SettingsCard>
                   </>

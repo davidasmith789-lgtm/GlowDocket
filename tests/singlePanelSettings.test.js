@@ -18,7 +18,7 @@ test("single-panel settings stay open without a minimize control", () => {
 
 test("both checklist panels start open and retain their collapse controls", () => {
   for (const title of ["Checklist Deadlines", "Checklist Appearance"]) {
-    assert.ok(appSource.includes(`<SettingsCard title="${title}" defaultOpen className="settings-section-wide"`));
+    assert.ok(appSource.includes(`<SettingsCard title="${title}" defaultOpen className="settings-section-wide`));
   }
   assert.match(componentsSource, /useState\(defaultOpen\)/);
 });
@@ -37,7 +37,14 @@ test("checklist settings and widget share date overrides and the studio color ed
 
 test("saved colors use the name field in place of a second label", () => {
   assert.ok(appSource.includes("heading || <span>{label}</span>"));
-  const choices = appSource.split('className="checklist-choice-grid"')[1].split("+ Add color")[0];
+  const choices = appSource.split('className="checklist-choice-grid"')[1].split("<h5>Checklist widget")[0];
   assert.match(choices, /checklist-choice-heading[\s\S]*?value=\{choice.name\}/);
   assert.equal(choices.match(/type="text"/g).length, 1);
+});
+
+test("checklist appearance keeps the save note inline and Add color above the palette", () => {
+  assert.match(appSource, /title="Checklist Appearance"[^>]*headerNote="Colors save automatically/);
+  assert.match(componentsSource, /<h4>\{title\}\{headerNote &&/);
+  const section = appSource.split('className="checklist-color-settings"')[1].split("<h5>Checklist widget")[0];
+  assert.match(section, /checklist-color-tips[\s\S]*checklist-palette-toolbar[\s\S]*\+ Add color[\s\S]*checklist-choice-grid/);
 });

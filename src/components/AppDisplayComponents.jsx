@@ -28,7 +28,7 @@ function toggleFromHeaderDoubleClick(event, toggle) {
   toggle();
 }
 
-export function SettingsCard({ title, description, className = "", children, collapsible = true, defaultOpen = false }) {
+export function SettingsCard({ title, headerNote, description, className = "", children, collapsible = true, defaultOpen = false }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const mobileAccordion = useContext(SettingsAccordionContext);
   // Cards that start open on each visit keep their collapse state local.
@@ -43,7 +43,7 @@ export function SettingsCard({ title, description, className = "", children, col
   return (
     <section className={`settings-section ${className}`.trim()}>
       <div className={`settings-collapse-header${collapsible ? " double-click-collapse-header" : " settings-static-header"}`} onDoubleClick={collapsible ? (event) => toggleFromHeaderDoubleClick(event, toggle) : undefined} title={collapsible ? "Use the button to expand or minimize" : undefined}>
-        <h4>{title}</h4>
+        <h4>{title}{headerNote && <span className="hint-text">{headerNote}</span>}</h4>
         {collapsible && (
         <button type="button" className="settings-collapse-button" onClick={(event) => toggleFromCollapseButton(event, toggle)} onDoubleClick={stopControlDoubleClick} aria-expanded={expanded} aria-label={`${expanded ? "Shrink" : "Enlarge"} ${title}`} title={`${expanded ? "Shrink" : "Enlarge"} ${title}`}>{expanded ? "−" : "+"}</button>
         )}
