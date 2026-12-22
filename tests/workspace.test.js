@@ -850,7 +850,10 @@ test("checklist details use one wrapping field with optional date controls", asy
   assert.match(source, /new ResizeObserver\(measure\)/);
   assert.ok(source.includes('input.addEventListener("focus", measure)'));
   assert.ok(source.includes('input.addEventListener("blur", measure)'));
-  assert.ok(source.includes('if (!input.style.height && input.offsetWidth !== width)'));
+  assert.ok(source.includes('row.toggleAttribute("data-stacked", shouldStack)'));
+  assert.ok(source.includes('input.style.height = height'));
+  assert.match(source, /prefers-reduced-motion: reduce/);
+  assert.match(css, /li\[data-stacked\] \.checklist-item-actions \{\s*grid-column: 3;\s*grid-row: 2;/);
   assert.doesNotMatch(source, /checklist-item-details|Checklist step title/);
   assert.match(source, /datesVisible && <div className="checklist-item-schedule"/);
   assert.match(source, /handleAddFieldSettingChange\("checklistDatesEnabled"/);

@@ -1804,25 +1804,57 @@ function WorkspaceWidget({
   );
 }
 
-function ChecklistItemText({ value, onChange }) {
+function ChecklistItemText({ value, onChange, datesVisible, timesEnabled, hasDate, textSize }) {
   const inputRef = useRef(null);
+  const initialized = useRef(false);
 
   useLayoutEffect(() => {
     const input = inputRef.current;
+    const row = input.closest("li");
+    const schedule = row.querySelector(".checklist-item-schedule");
+    const actions = row.querySelector(".checklist-item-actions");
     let width = -1;
     const measure = () => {
-      // Fit short entries automatically and leave longer ones resizable.
-      if (!input.style.height && input.offsetWidth !== width) {
-        width = input.offsetWidth;
+      if (row.offsetWidth !== width) {
+        width = row.offsetWidth;
+        const stacked = row.hasAttribute("data-stacked");
+        const oldHeight = row.offsetHeight;
+        const controls = schedule ? [schedule, actions] : [];
+        const before = controls.map((node) => [node.offsetLeft, node.offsetTop]);
         const scrollTop = input.scrollTop;
-        input.rows = 1;
-        while (input.rows < 3 && input.scrollHeight > input.clientHeight) input.rows++;
+        const height = input.style.height;
+
+        // Measure the original width so gaining space cannot reverse the decision.
+        row.removeAttribute("data-stacked");
+        input.style.height = "";
+        input.rows = 2;
+        const shouldStack = datesVisible && input.scrollHeight > input.clientHeight + 1;
+        row.toggleAttribute("data-stacked", shouldStack);
+        input.style.height = height;
+        if (!height) {
+          input.rows = 1;
+          while (input.rows < 3 && input.scrollHeight > input.clientHeight + 1) input.rows++;
+        }
         input.scrollTop = scrollTop;
+
+        if (initialized.current && stacked !== shouldStack && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          const motion = { duration: 180, easing: "ease-out" };
+          row.animate([{ height: `${oldHeight}px` }, { height: `${row.offsetHeight}px` }], motion);
+          controls.forEach((node, index) => {
+            const [left, top] = before[index];
+            node.animate([
+              { transform: `translate(${left - node.offsetLeft}px, ${top - node.offsetTop}px)`, opacity: 0.6 },
+              { transform: "translate(0, 0)", opacity: 1 },
+            ], motion);
+          });
+        }
+        initialized.current = true;
       }
       input.style.resize = input.matches(":focus") || input.scrollHeight > input.clientHeight ? "vertical" : "none";
     };
     measure();
     const observer = new ResizeObserver(measure);
+    observer.observe(row, { box: "border-box" });
     observer.observe(input, { box: "border-box" });
     input.addEventListener("focus", measure);
     input.addEventListener("blur", measure);
@@ -1831,7 +1863,7 @@ function ChecklistItemText({ value, onChange }) {
       input.removeEventListener("focus", measure);
       input.removeEventListener("blur", measure);
     };
-  }, [value]);
+  }, [value, datesVisible, timesEnabled, hasDate, textSize]);
 
   return (
     <textarea className="checklist-item-text" ref={inputRef} value={value}
@@ -8874,7 +8906,8 @@ function App() {
               >
                 <input type="checkbox" checked={item.isDone} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "isDone", event.target.checked)} />
                 <div className="checklist-item-copy">
-                  <ChecklistItemText value={item.text || ""}
+                  <ChecklistItemText value={item.text || ""} datesVisible={datesVisible} timesEnabled={userSettings.checklistTimesEnabled}
+                    hasDate={Boolean(item.dueDate)} textSize={userSettings.textSize}
                     onChange={(value) => handleUpdateChecklistItem(selectedList.id, item.id, "text", value)} />
                 </div>
                 {datesVisible && <div className="checklist-item-schedule">
@@ -9853,9 +9886,9 @@ function App() {
   const toggleColorStudio = () => isMobileUi
     ? toggleMobileSettingsCard("full-color-studio", "personalization")
     : setColorStudioOpen((open) => !open);
-  const renderColorControl = (label, draftKey, value, onColor) => (
-    <label className="color-control" key={draftKey}>
-      <span>{label}</span>
+  const renderColorControl = (label, draftKey, value, onColor, heading) => (
+    <div className="color-control" key={draftKey}>
+      {heading || <span>{label}</span>}
       <div>
         <input
           type="color"
@@ -9887,7 +9920,7 @@ function App() {
           aria-label={`Color code for ${label}`}
         />
       </div>
-    </label>
+    </div>
   );
 
   const renderChecklistColors = (colors) => {
@@ -9911,19 +9944,20 @@ function App() {
     return (
       <div className="checklist-color-settings">
         <h5>Colors for checklist cards</h5>
-        <p className="hint-text">Name a color, then pick it inside a checklist. Editing or removing a choice keeps existing cards the same color.</p>
+        <p className="hint-text">Edit the name above a color, then pick it inside a checklist. Editing or removing a choice keeps existing cards the same color.</p>
         <div className="checklist-choice-grid">
           {palette.map((choice, index) => (
-            <div className="checklist-choice" key={choice.id}>
-              {renderColorControl(`Color ${index + 1}`, `choice:${choice.id}`, choice.color,
-                (color) => editChoice(choice, { color }))}
-              <input type="text" value={choice.name} maxLength={48} placeholder={`Color ${index + 1}`}
-                aria-label={`Name for color ${index + 1}`}
-                onChange={(event) => editChoice(choice, { name: event.target.value })} />
-              {!choice.builtIn && <button type="button" className="checklist-remove-choice"
-                aria-label={`Remove ${choice.name || choice.color}`} title="Remove color"
-                onClick={() => saveExtras(extras.filter((entry) => entry.id !== choice.id))}>&times;</button>}
-            </div>
+            renderColorControl(choice.name.trim() || `Color ${index + 1}`, `choice:${choice.id}`, choice.color,
+              (color) => editChoice(choice, { color }),
+              <span className="checklist-choice-heading">
+                <input type="text" value={choice.name} maxLength={48} placeholder={`Color ${index + 1}`}
+                  aria-label={`Name for color ${index + 1}`}
+                  onChange={(event) => editChoice(choice, { name: event.target.value })} />
+                {!choice.builtIn && <button type="button" className="checklist-remove-choice"
+                  aria-label={`Remove ${choice.name || choice.color}`} title="Remove color"
+                  onClick={() => saveExtras(extras.filter((entry) => entry.id !== choice.id))}>&times;</button>}
+              </span>
+            )
           ))}
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => saveExtras([...extras, {
@@ -12180,7 +12214,7 @@ function App() {
 
                 {settingsSection === "checklists" && (
                   <>
-                    <SettingsCard title="Checklist Deadlines" defaultOpen description="Date-only checklist items are due at 11:59 PM in your local time.">
+                    <SettingsCard title="Checklist Deadlines" defaultOpen className="settings-section-wide" description="Date-only checklist items are due at 11:59 PM in your local time.">
                       <label className="settings-toggle settings-toggle-copy">
                         <span><strong>Show due dates by default</strong><small>Override this in any checklist. Hiding dates keeps existing deadlines and reminders active.</small></span>
                         <input type="checkbox" checked={userSettings.checklistDatesEnabled !== false} onChange={(event) => handleAddFieldSettingChange("checklistDatesEnabled", event.target.checked)} />
@@ -12212,7 +12246,7 @@ function App() {
                       </div>
                       <p className="hint-text">Checklist reminders use the notification permission and reminder window under Reminders &amp; App.</p>
                     </SettingsCard>
-                    <SettingsCard title="Checklist Appearance" defaultOpen description="These colors are shared with Full Color Studio. Changes save automatically.">
+                    <SettingsCard title="Checklist Appearance" defaultOpen className="settings-section-wide" description="These colors are shared with Full Color Studio. Changes save automatically.">
                       <p className="hint-text">Click inside an item to show its resize handle. Drag the bottom-right corner to adjust the height. The handle stays visible if text is hidden.</p>
                       {renderThemeColorControls("Checklists")}
                     </SettingsCard>
