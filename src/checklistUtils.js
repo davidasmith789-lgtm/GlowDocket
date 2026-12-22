@@ -56,7 +56,9 @@ export function formatChecklistCountdown(item, now = new Date()) {
 export function formatChecklistDate(item) {
   const deadline = getChecklistDeadline(item);
   if (!deadline) return "";
-  return `${deadline.getMonth() + 1}/${deadline.getDate()}/${deadline.getFullYear()}`;
+  const month = String(deadline.getMonth() + 1).padStart(2, "0");
+  const day = String(deadline.getDate()).padStart(2, "0");
+  return `${month}/${day}/${String(deadline.getFullYear()).slice(-2)}`;
 }
 
 export function formatChecklistDeadline(item) {

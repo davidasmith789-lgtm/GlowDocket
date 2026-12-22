@@ -8822,7 +8822,7 @@ function App() {
             {(selectedList.items || []).map((item) => (
               <li
                 key={item.id}
-                className={`${item.isDone ? "is-done" : ""}${datesVisible && !item.dueDate && !userSettings.checklistTimesEnabled ? " compact-date" : ""}`}
+                className={item.isDone ? "is-done" : ""}
                 data-reorder-id={item.id}
                 draggable={!isMobileUi}
                 onDragStart={(event) => event.dataTransfer.setData("text/checklist-item", item.id)}
@@ -8841,10 +8841,10 @@ function App() {
                       <span aria-hidden="true">{item.dueDate ? formatChecklistDate(item) : "Date"}</span>
                       <input type="date" value={item.dueDate || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "dueDate", event.target.value)} aria-label={`Due date for ${item.text}`} />
                     </label>
-                    {userSettings.checklistTimesEnabled && <input type="time" value={item.dueTime || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "dueTime", event.target.value)} aria-label={`Due time for ${item.text}`} />}
+                    {item.dueDate && <button type="button" className="checklist-date-clear" onClick={() => handleClearChecklistItemDeadline(selectedList.id, item.id)} aria-label={`Clear due date for ${item.text}`}>Clear</button>}
                   </div>
+                  {userSettings.checklistTimesEnabled && <input type="time" value={item.dueTime || ""} onChange={(event) => handleUpdateChecklistItem(selectedList.id, item.id, "dueTime", event.target.value)} aria-label={`Due time for ${item.text}`} />}
                   {item.dueDate && <div className="checklist-item-deadline"><span>{formatChecklistCountdown(item, checklistNow)}</span></div>}
-                  {item.dueDate && <button type="button" className="checklist-date-clear" onClick={() => handleClearChecklistItemDeadline(selectedList.id, item.id)} aria-label={`Clear due date for ${item.text}`}>Clear</button>}
                 </div>}
                 <button type="button" className="checklist-item-delete" onClick={() => handleDeleteChecklistItem(selectedList.id, item.id)} aria-label={`Delete ${item.text}`}>×</button>
                 <button type="button" className="checklist-item-grip" aria-label={`Drag ${item.text || "checklist step"} to reorder`} title="Drag to reorder" onPointerDown={(event) => startChecklistTouchReorder(event, ".standalone-checklist-items li", item.id, (source, target) => handleReorderChecklistItem(selectedList.id, source, target))}>⋮⋮</button>

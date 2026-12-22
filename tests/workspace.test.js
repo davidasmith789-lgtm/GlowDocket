@@ -70,7 +70,14 @@ test("countdown switches from days to hours", () => {
   assert.equal(formatChecklistCountdown({ dueDate: "2026-07-07", dueTime: "06:30" }, now), "18h left");
   assert.equal(formatChecklistCountdown({ dueDate: "2026-07-06", dueTime: "23:30" }, now), "11h 30m left");
   assert.equal(formatChecklistCountdown({ dueDate: "2026-07-06", dueTime: "14:30" }, now), "2h 30m left");
-  assert.equal(formatChecklistDate({ dueDate: "2026-11-18" }), "11/18/2026");
+  assert.equal(formatChecklistDate({ dueDate: "2026-11-18" }), "11/18/26");
+});
+
+test("compact dates track the selected year across New Year", () => {
+  assert.equal(formatChecklistDate({ dueDate: "2026-12-31" }), "12/31/26");
+  assert.equal(formatChecklistDate({ dueDate: "2027-01-01" }), "01/01/27");
+  assert.equal(formatChecklistDate({ dueDate: "2005-02-09" }), "02/09/05");
+  assert.equal(formatChecklistDate({ dueDate: "" }), "");
 });
 
 test("checklist due dates can be cleared on mobile and desktop", async () => {
@@ -81,7 +88,10 @@ test("checklist due dates can be cleared on mobile and desktop", async () => {
   assert.match(source, /handleClearChecklistItemDeadline/);
   assert.match(source, /dueDate: "", dueTime: ""/);
   assert.match(source, /className="checklist-date-clear"/);
-  assert.match(css, /\.mobile-checklist-fullscreen \.checklist-date-clear/);
+  assert.match(css, /\.mobile-checklist-fullscreen \.checklist-item-date-fields/);
+  assert.match(css, /\.checklist-date-picker,\s*\.checklist-date-clear \{[^}]*height: var\(--date-height\)/);
+  assert.match(source, /className="checklist-item-date-fields">\s*<label[^]*?<\/label>\s*\{item.dueDate && <button type="button" className="checklist-date-clear"/);
+  assert.match(css, /\.checklist-item-schedule \{[^}]*grid-column: 3;\s*grid-row: 1;/);
 });
 
 test("empty checklist dates use a compact labeled picker", async () => {
@@ -841,7 +851,7 @@ test("checklist details use one wrapping field with optional date controls", asy
 test("global text scaling reaches button labels and large text reflows dense widgets", async () => {
   const css = await readFile(new URL("../src/App.css", import.meta.url), "utf8");
   assert.match(css, /button,\s*\[role="button"\]\s*\{[^}]*font-family:\s*inherit;[^}]*font-size:\s*inherit;/s);
-  assert.match(css, /text-size-large[^}]*\.standalone-checklist-items li\s*\{[^}]*grid-template-columns:\s*28px minmax\(0, 1fr\) 34px 26px;/s);
+  assert.match(css, /text-size-large[^}]*\.standalone-checklist-items li\s*\{[^}]*grid-template-columns:\s*28px minmax\(0, 1fr\) auto 34px 26px;/s);
   assert.match(css, /text-size-large[^}]*\.course-overview-breakdown\s*\{[^}]*repeat\(auto-fit,/s);
   assert.match(css, /text-size-large[^}]*\.account-dashboard-shortcuts\s*\{[^}]*repeat\(auto-fit,/s);
   assert.match(css, /text-size-large[^}]*\.reminder-suggestion\s*\{[^}]*flex-wrap:\s*wrap;/s);
