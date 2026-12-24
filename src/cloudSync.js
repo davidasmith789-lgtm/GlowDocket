@@ -304,6 +304,16 @@ export function applyCloudStateToLocal(storage, userId, state, deviceSettings = 
   return valid;
 }
 
+// A pending edit also counts as busy during the debounce before a save starts.
+export async function readAccountRefresh(load, getStatus) {
+  const before = getStatus();
+  if (before.busy) return null;
+  const cloud = await load();
+  const after = getStatus();
+  if (after.busy || after.revision !== before.revision || after.snapshot !== before.snapshot) return null;
+  return cloud && cloud.revision > after.revision ? cloud : null;
+}
+
 export async function loadCloudSnapshot(client, userId) {
   const { data, error } = await client.from("taskcabinet_cloud_state").select("state,schema_version,revision,updated_at").eq("user_id", userId).maybeSingle();
   if (error) throw error;

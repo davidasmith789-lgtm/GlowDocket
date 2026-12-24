@@ -1,7 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { collectSyncableState, ensureCloudSnapshot } from "../src/cloudSync.js";
+import { collectSyncableState, ensureCloudSnapshot, readAccountRefresh } from "../src/cloudSync.js";
+
+test("background refresh skips pending saves and unchanged or older revisions", async () => {
+  const status = { busy: true, revision: 4, snapshot: {} };
+  const read = (load) => readAccountRefresh(load, () => ({ ...status }));
+  assert.equal(await read(() => assert.fail("read during debounce")), null);
+  status.busy = false;
+  for (const revision of [3, 4]) assert.equal(await read(async () => ({ revision })), null);
+  assert.deepEqual(await read(async () => ({ revision: 5 })), { revision: 5 });
+});
+
+test("a click, save or account change during a refresh wins over the response", async () => {
+  for (const change of [{ snapshot: {} }, { busy: true }, { revision: 5 }]) {
+    const status = { busy: false, revision: 4, snapshot: {} };
+    const refresh = readAccountRefresh(async () => ({ revision: 6 }), () => ({ ...status }));
+    Object.assign(status, change);
+    assert.equal(await refresh, null);
+  }
+});
 
 const emptyState = (workspaceLayout = {}) => collectSyncableState({
   tasks: [],

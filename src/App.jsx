@@ -64,7 +64,7 @@ import { getNextCalendarColorTimestamp, resolveLatestCalendarColor } from "./cal
 import { summarizeDeadlineConfidence } from "./deadlineConfidenceUtils.js";
 import { canSendReminderTest, clearReminderFailure, createReminderActionGuard, deriveReminderUserStatus, formatReminderLeadTime, friendlyReminderError, getAssignmentReminderIndicator, getReminderStatusCopy, shouldShowReminderSuggestion, shouldShowRepairReminderSync } from "./reminderUxUtils.js";
 import { CLOUD_SYNC_CONFIGURED, getSupabaseBrowserClient } from "./supabaseClient.js";
-import { applyCloudStateToLocal, collectSyncableState, createPortableExport, ensureCloudSnapshot, getCloudStateFingerprint, hasMeaningfulState, loadCloudHistory, loadCloudSnapshot, loadLatestLocalBackup, loadLocalSnapshot, mergeAccountStates, parsePortableExport, readLegacySnapshot, readStoredSection, reconcileCloudAccountIdentities, refreshLocalSnapshotFromStorage, removeCloudAccountLocalData, replaceCloudSnapshot, resolveProfileDisplayName, saveLocalBackup, saveLocalSnapshot } from "./cloudSync.js";
+import { applyCloudStateToLocal, collectSyncableState, createPortableExport, ensureCloudSnapshot, getCloudStateFingerprint, hasMeaningfulState, loadCloudHistory, loadCloudSnapshot, loadLatestLocalBackup, loadLocalSnapshot, mergeAccountStates, parsePortableExport, readAccountRefresh, readLegacySnapshot, readStoredSection, reconcileCloudAccountIdentities, refreshLocalSnapshotFromStorage, removeCloudAccountLocalData, replaceCloudSnapshot, resolveProfileDisplayName, saveLocalBackup, saveLocalSnapshot } from "./cloudSync.js";
 import { getTrashDaysRemaining, isTrashExpired } from "./trashUtils.js";
 import { friendlyAccountError, friendlyCloudSaveError } from "./userMessageUtils.js";
 import { evaluateAttachmentSelection, formatStorageBytes, getStorageQuotaStatus, MAX_ATTACHMENTS_PER_ASSIGNMENT } from "./storageQuotaUtils.js";
@@ -2861,18 +2861,40 @@ function App() {
   useEffect(() => {
     if (!CLOUD_SYNC_CONFIGURED || accountMode !== "cloud" || !currentUser) return undefined;
     let cancelled = false;
-    setSyncStatus("cloud-loading");
+    const refreshing = cloudHydratedUserRef.current === currentUser;
+    if (!refreshing) setSyncStatus("cloud-loading");
     setSyncError("");
     const hydrate = async () => {
       let cloudRequestAttempted = false;
       try {
         const client = await getSupabaseBrowserClient();
-        const cachedLocal = loadLocalSnapshot(localStorage, currentUser);
-        const local = refreshLocalSnapshotFromStorage(localStorage, currentUser, cachedLocal, DEFAULT_USER_SETTINGS);
-        await ensureCloudSnapshot(client, currentUser, local, {
-          onRequest: () => { cloudRequestAttempted = true; },
-        });
-        const cloud = await reconcileCloudAccountIdentities(client, local);
+        if (cancelled) return;
+        let cloud;
+        let local;
+        if (refreshing) {
+          cloud = await readAccountRefresh(
+            () => {
+              cloudRequestAttempted = true;
+              return loadCloudSnapshot(client, currentUser);
+            },
+            () => ({
+              revision: cloudRevisionRef.current,
+              snapshot: latestCloudStateRef.current,
+              busy: cancelled || cloudSavingRef.current || cloudConflictResolutionRef.current ||
+                cloudHydratedUserRef.current !== currentUser ||
+                getCloudStateFingerprint(latestCloudStateRef.current) !== cloudLastSavedFingerprintRef.current,
+            }),
+          );
+          if (!cloud) return;
+          local = { workspaceLayout: workspaceLayoutRef.current };
+        } else {
+          const cachedLocal = loadLocalSnapshot(localStorage, currentUser);
+          local = refreshLocalSnapshotFromStorage(localStorage, currentUser, cachedLocal, DEFAULT_USER_SETTINGS);
+          await ensureCloudSnapshot(client, currentUser, local, {
+            onRequest: () => { cloudRequestAttempted = true; },
+          });
+          cloud = await reconcileCloudAccountIdentities(client, local);
+        }
         if (cancelled) return;
         const selected = { ...cloud.state, workspaceLayout: local?.workspaceLayout || {} };
         const revision = cloud.revision;
@@ -2932,6 +2954,7 @@ function App() {
     window.clearTimeout(cloudSaveTimerRef.current);
     const flush = async () => {
       if (cloudSavingRef.current) { cloudSaveQueuedRef.current = true; return; }
+      if (getCloudStateFingerprint(latestCloudStateRef.current) === cloudLastSavedFingerprintRef.current) return;
       cloudSavingRef.current = true;
       let savedSuccessfully = false;
       try {
@@ -2943,8 +2966,11 @@ function App() {
         if (cloudHydratedUserRef.current !== currentUser) return;
         cloudRevisionRef.current = Number(result.revision);
         cloudLastSavedFingerprintRef.current = getCloudStateFingerprint(stateToSave);
-        saveLocalSnapshot(localStorage, currentUser, stateToSave, result.revision, false);
-        setSyncStatus("saved");
+        const latest = latestCloudStateRef.current;
+        const pending = getCloudStateFingerprint(latest) !== cloudLastSavedFingerprintRef.current;
+        saveLocalSnapshot(localStorage, currentUser, latest, result.revision, pending);
+        cloudSaveQueuedRef.current = pending;
+        setSyncStatus(pending ? "saving" : "saved");
         setSyncError("");
         savedSuccessfully = true;
       } catch (error) {
@@ -2952,9 +2978,17 @@ function App() {
           try {
             const newest = await loadCloudSnapshot(await getSupabaseBrowserClient(), currentUser);
             if (!newest) throw error;
-            const merged = mergeAccountStates(latestCloudStateRef.current, newest.state);
+            const mergeBase = latestCloudStateRef.current;
+            const merged = mergeAccountStates(mergeBase, newest.state);
             const mergedForDevice = { ...merged, workspaceLayout };
             const result = await replaceCloudSnapshot(await getSupabaseBrowserClient(), currentUser, merged, newest.revision);
+            if (cloudHydratedUserRef.current !== currentUser) return;
+            if (latestCloudStateRef.current !== mergeBase) {
+              // Retry the merge against the new revision without reverting the user's next edit.
+              cloudSaveQueuedRef.current = true;
+              savedSuccessfully = true;
+              return;
+            }
             const deviceSettings = { externalPushEnabled: userSettings.externalPushEnabled, notificationsEnabled: userSettings.notificationsEnabled };
             applyCloudStateToLocal(localStorage, currentUser, mergedForDevice, deviceSettings);
             saveLocalSnapshot(localStorage, currentUser, mergedForDevice, result.revision, false);
@@ -3005,6 +3039,7 @@ function App() {
     if (!CLOUD_SYNC_CONFIGURED || accountMode !== "cloud" || !currentUser) return undefined;
     const refreshFromAccount = () => {
       if (!navigator.onLine || document.visibilityState === "hidden" || cloudSavingRef.current) return;
+      if (getCloudStateFingerprint(latestCloudStateRef.current) !== cloudLastSavedFingerprintRef.current) return;
       if (cloudHydratedUserRef.current !== currentUser || Date.now() - cloudLastRefreshAtRef.current < 3000) return;
       cloudLastRefreshAtRef.current = Date.now();
       setSyncRetryNonce((value) => value + 1);
@@ -4301,7 +4336,7 @@ function App() {
     setNewSubtaskDueAmPm("PM");
   };
 
-  const handleAddDraftLink = () => {
+  const getDraftLink = () => {
     const name = newLinkName.trim();
     const url = normalizeWebUrl(newLinkUrl);
     if (!name && !newLinkUrl.trim()) {
@@ -4325,10 +4360,16 @@ function App() {
       setDraftLinkMessage("That link is already in the links list.");
       return false;
     }
-    setDraftLinks((prev) => [
-      ...prev,
-      { id: Date.now() + Math.random(), name, url },
-    ]);
+    return { id: Date.now() + Math.random(), name, url };
+  };
+
+  const handleAddDraftLink = (event) => {
+    // Inserting a row between pointer down and click can move the save button.
+    if (event.relatedTarget?.matches?.(".assignment-submit-button")) return;
+    const link = getDraftLink();
+    if (!link) return;
+    const { name } = link;
+    setDraftLinks((prev) => [...prev, link]);
     setNewLinkName("");
     setNewLinkUrl("");
     setDraftLinkMessage(`Added “${name}” to the links list.`);
@@ -4402,12 +4443,9 @@ function App() {
 
     if (!taskName || !finalCourse) return;
 
-    if (newLinkName.trim() || newLinkUrl.trim()) {
-      setDraftLinkMessage(
-        "Finish both link fields and leave the field so the link can be added before saving.",
-      );
-      return;
-    }
+    const hasPendingLink = Boolean(newLinkName.trim() || newLinkUrl.trim());
+    const pendingLink = hasPendingLink && getDraftLink();
+    if (hasPendingLink && !pendingLink) return;
 
     if (!normalizedDueTime) {
       alert("Enter a due time from 1:00 through 12:59.");
@@ -4456,7 +4494,7 @@ function App() {
       status: "todo",
       notes: guidedNotes.trim(),
       subtasks: draftSubtasks,
-      links: draftLinks,
+      links: pendingLink ? [...draftLinks, pendingLink] : draftLinks,
       attachments,
     };
 
@@ -5719,7 +5757,8 @@ function App() {
     }));
   };
 
-  const handleAddEditLink = () => {
+  const handleAddEditLink = (event) => {
+    if (event.relatedTarget?.matches?.("[data-save-assignment]")) return;
     const name = editLinkName.trim();
     const url = normalizeWebUrl(editLinkUrl);
     if (!name && !editLinkUrl.trim()) {
@@ -13306,7 +13345,7 @@ function App() {
                 Mark as completed
               </label>
               {isMobileUi && (
-                <button type="button" className="btn btn-primary mobile-edit-save" onClick={handleEditSave}>
+                <button type="button" className="btn btn-primary mobile-edit-save" data-save-assignment onClick={handleEditSave}>
                   Save Changes
                 </button>
               )}
@@ -13323,6 +13362,7 @@ function App() {
               <button
                 type="button"
                 className="btn btn-primary"
+                data-save-assignment
                 onClick={handleEditSave}
               >
                 Save Changes
