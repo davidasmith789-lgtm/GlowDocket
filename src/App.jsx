@@ -1247,7 +1247,7 @@ function getNextRepeatingTask(task) {
   if (!task.repeat || task.repeat === "NONE") return null;
   if (!task.dueMonth || !task.dueDay) return null;
 
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(task.dueYear) || new Date().getFullYear();
   let nextDate = new Date(
     currentYear,
     Number(task.dueMonth) - 1,
@@ -1300,6 +1300,7 @@ function getNextRepeatingTask(task) {
   return {
     ...task,
     id: Date.now() + Math.floor(Math.random() * 1000),
+    dueYear: nextDate.getFullYear(),
     dueMonth: String(nextDate.getMonth() + 1).padStart(2, "0"),
     dueDay: String(nextDate.getDate()).padStart(2, "0"),
     isCompleted: false,
@@ -2291,6 +2292,7 @@ function App() {
   const [category, setCategory] = useState(userSettings.defaultCategory || "School");
   const [selectedCourse, setSelectedCourse] = useState("");
   const [courseOverviewSelection, setCourseOverviewSelection] = useState("");
+  const [dueYear, setDueYear] = useState(null);
   const [dueMonth, setDueMonth] = useState("");
   const [dueDay, setDueDay] = useState("");
   const [dueHour, setDueHour] = useState(userSettings.defaultDueTime || "11:00");
@@ -4483,6 +4485,7 @@ function App() {
       title: taskName,
       category,
       course: finalCourse,
+      dueYear,
       dueMonth: dueMonth,
       dueDay: dueDay,
       dueHour: normalizedDueTime,
@@ -4521,6 +4524,7 @@ function App() {
     setSelectedCourse("");
     setCustomCourseName("");
     setIsCustomCourse(false);
+    setDueYear(null);
     setDueMonth("");
     setDueDay("");
     setDueHour(userSettings.defaultDueTime || "11:00");
@@ -4888,15 +4892,10 @@ function App() {
       const dueYear = Number(assignment.dueYear);
       const dueMonthNumber = Number(assignment.dueMonth);
       const dueDayNumber = Number(assignment.dueDay);
-      const hasValidCurrentYearDate =
-        (!dueYear || dueYear === currentYear) &&
-        dueMonthNumber >= 1 && dueMonthNumber <= 12 &&
-        dueDayNumber >= 1 && dueDayNumber <= 31;
-      if (dueYear && dueYear !== currentYear) {
-        const warning = `${title} was added without its ${dueYear} due date because GlowDocket currently stores month and day only.`;
-        if (source === "voice") setVoiceError(warning);
-        else setBulkImportMessage(warning);
-      }
+      const year = dueYear || currentYear;
+      const date = new Date(year, dueMonthNumber - 1, dueDayNumber);
+      const hasValidDate = date.getFullYear() === year &&
+        date.getMonth() === dueMonthNumber - 1 && date.getDate() === dueDayNumber;
 
       const normalizedTime = normalizeDueTime(assignment.dueHour) ||
         normalizeDueTime(userSettings.defaultDueTime) || "11:00";
@@ -4928,8 +4927,9 @@ function App() {
         title,
         category: parsedCategory,
         course: parsedCourse,
-        dueMonth: hasValidCurrentYearDate ? String(dueMonthNumber).padStart(2, "0") : "",
-        dueDay: hasValidCurrentYearDate ? String(dueDayNumber).padStart(2, "0") : "",
+        dueYear: hasValidDate ? year : null,
+        dueMonth: hasValidDate ? String(dueMonthNumber).padStart(2, "0") : "",
+        dueDay: hasValidDate ? String(dueDayNumber).padStart(2, "0") : "",
         dueHour: normalizedTime,
         dueAmPm: assignment.dueAmPm === "AM" ? "AM" : assignment.dueAmPm === "PM" ? "PM" : userSettings.defaultDueAmPm || "PM",
         estimatedMinutes: Number.isFinite(parsedEstimate) && parsedEstimate >= 0
@@ -5065,14 +5065,12 @@ function App() {
   };
 
   const getBulkImportWarnings = (item) => {
-    const currentYear = new Date().getFullYear();
     const warnings = new Set(
       [...(Array.isArray(item.assumptions) ? item.assumptions : []), ...(Array.isArray(item.importWarnings) ? item.importWarnings : [])]
         .filter(Boolean)
         .map((warning) => String(warning)),
     );
     if (!item.dueMonth || !item.dueDay) warnings.add("Missing due date. Add month and day before importing if this should appear on the calendar.");
-    if (Number(item.dueYear) && Number(item.dueYear) !== currentYear) warnings.add(`${item.dueYear} date will be skipped until GlowDocket supports full-year dates.`);
     if (!item.title?.trim()) warnings.add("Missing assignment name.");
     if (!item.course || item.course === "Other") warnings.add("Missing course. Choose or create one before importing.");
     if (!item.estimatedMinutes) warnings.add("No estimate yet. Recommendations work better with minutes.");
@@ -5273,6 +5271,7 @@ function App() {
           const taskGroupId = task.copyGroupId || task.id;
           return (
             String(taskGroupId) === String(nextRepeatingTask.copyGroupId) &&
+            (Number(task.dueYear) || new Date().getFullYear()) === nextRepeatingTask.dueYear &&
             Number(task.dueMonth) === Number(nextRepeatingTask.dueMonth) &&
             Number(task.dueDay) === Number(nextRepeatingTask.dueDay)
           );
@@ -6670,6 +6669,7 @@ function App() {
   };
 
   const prefillDueDate = (date) => {
+    setDueYear(date.getFullYear());
     setDueMonth(String(date.getMonth() + 1).padStart(2, "0"));
     setDueDay(String(date.getDate()).padStart(2, "0"));
   };
@@ -6867,7 +6867,7 @@ function App() {
     setCopyingTask(task);
     setCopyDates([]);
     setCopyCycleFilter("ALL");
-    setCopyCalendarStart(new Date(new Date().getFullYear(), startingMonth, 1));
+    setCopyCalendarStart(new Date(Number(task.dueYear) || new Date().getFullYear(), startingMonth, 1));
   };
 
   const handleCopyDateToggle = (date) => {
@@ -6875,11 +6875,12 @@ function App() {
     if (copyCycleFilter !== "ALL" && cycleDay !== copyCycleFilter) return;
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
-    const key = `${month}-${day}`;
+    const year = date.getFullYear();
+    const key = `${year}-${month}-${day}`;
     setCopyDates((prev) =>
       prev.some((item) => item.key === key)
         ? prev.filter((item) => item.key !== key)
-        : [...prev, { key, month, day, cycleDay: cycleDay || "No cycle day" }],
+        : [...prev, { key, year, month, day, cycleDay: cycleDay || "No cycle day" }],
     );
   };
 
@@ -6894,7 +6895,7 @@ function App() {
       if (cycleDay !== copyCycleFilter) return null;
       const month = String(monthIndex + 1).padStart(2, "0");
       const day = String(index + 1).padStart(2, "0");
-      return { key: `${month}-${day}`, month, day, cycleDay };
+      return { key: `${year}-${month}-${day}`, year, month, day, cycleDay };
     }).filter(Boolean);
 
     setCopyDates((prev) => {
@@ -6912,16 +6913,17 @@ function App() {
     const skipped = [];
     const created = [];
 
-    copyDates.forEach(({ month, day }) => {
+    copyDates.forEach(({ year, month, day }) => {
       const duplicate = tasks.some((task) => {
         const taskGroupId = task.copyGroupId || task.id;
         return (
           String(taskGroupId) === String(copyGroupId) &&
+          (Number(task.dueYear) || new Date().getFullYear()) === year &&
           Number(task.dueMonth) === Number(month) &&
           Number(task.dueDay) === Number(day)
         );
       });
-      const label = `${monthNames[Number(month) - 1]} ${Number(day)}`;
+      const label = `${monthNames[Number(month) - 1]} ${Number(day)}, ${year}`;
       if (duplicate) {
         skipped.push(label);
         return;
@@ -6930,6 +6932,7 @@ function App() {
         ...copyingTask,
         id: Date.now() + created.length + Math.floor(Math.random() * 100000),
         copyGroupId,
+        dueYear: year,
         dueMonth: month,
         dueDay: day,
         isCompleted: false,
@@ -7445,7 +7448,7 @@ function App() {
   const taskOccursOnDate = (task, date) => (
     Number(task.dueMonth) === date.getMonth() + 1 &&
     Number(task.dueDay) === date.getDate() &&
-    (!task.dueYear || Number(task.dueYear) === date.getFullYear())
+    (Number(task.dueYear) || new Date().getFullYear()) === date.getFullYear()
   );
 
   // A task must pass every active filter. "ALL" means that particular filter
@@ -7891,7 +7894,7 @@ function App() {
   const renderTaskMetadataStrip = (task) => {
     const hasDate = task.dueMonth && task.dueDay;
     const monthLabel = hasDate ? monthNames[Number(task.dueMonth) - 1] : null;
-    const dateLabel = hasDate ? `${monthLabel} ${Number(task.dueDay)}` : "No date";
+    const dateLabel = hasDate ? `${monthLabel} ${Number(task.dueDay)}${task.dueYear && Number(task.dueYear) !== new Date().getFullYear() ? `, ${task.dueYear}` : ""}` : "No date";
     const repeatLabel = task.repeat && task.repeat !== "NONE" ? formatRepeatLabel(task.repeat) : "";
     return (
       <div className="task-details task-details-fluid">
@@ -8112,11 +8115,8 @@ function App() {
     ? bulkImportRowsWithWarnings.filter(({ warnings }) => warnings.length > 0)
     : bulkImportRowsWithWarnings;
 
-  const renderDueDateField = (month, day, onChange, id) => {
-    const today = new Date();
-    const value = month && day
-      ? `${today.getFullYear()}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-      : "";
+  const renderDueDateField = (month, day, year, onChange, id) => {
+    const value = assessmentDateInputValue({ dueYear: year, dueMonth: month, dueDay: day });
     return (
       <label className="mobile-due-date-field" htmlFor={id}>
         Due date
@@ -8144,8 +8144,8 @@ function App() {
             type="date"
             value={value}
             onChange={(event) => {
-              const [, selectedMonth = "", selectedDay = ""] = event.target.value.split("-");
-              onChange(selectedMonth, selectedDay);
+              const [selectedYear, selectedMonth = "", selectedDay = ""] = event.target.value.split("-");
+              onChange(selectedMonth, selectedDay, Number(selectedYear) || null);
             }}
           />
         </span>
@@ -8210,6 +8210,7 @@ function App() {
                       <label className="bulk-import-select"><input type="checkbox" checked={item.selected} onChange={(event) => handleBulkPreviewChange(item.previewId, "selected", event.target.checked)} /><span>{item.selected ? "Import" : "Skipped"}</span></label>
                       <label><span>Title</span><input value={item.title || ""} onChange={(event) => handleBulkPreviewChange(item.previewId, "title", event.target.value)} /></label>
                       <label><span>Course</span><span className="bulk-import-course-control"><select value={item.course || "Other"} onChange={(event) => handleBulkPreviewChange(item.previewId, "course", event.target.value)}>{[...new Set([...courses, item.course || "Other"])].map((course) => <option key={course} value={course}>{course}</option>)}</select><button type="button" className="btn btn-secondary" onClick={() => handleBulkImportCourseCreate(item.previewId)}>New</button></span></label>
+                      <label><span>Year</span><input type="number" min="1000" max="9999" value={item.dueYear ?? new Date().getFullYear()} onChange={(event) => handleBulkPreviewChange(item.previewId, "dueYear", event.target.value)} /></label>
                       <label><span>Month</span><input type="number" min="1" max="12" value={item.dueMonth || ""} onChange={(event) => handleBulkPreviewChange(item.previewId, "dueMonth", event.target.value)} /></label>
                       <label><span>Day</span><input type="number" min="1" max="31" value={item.dueDay || ""} onChange={(event) => handleBulkPreviewChange(item.previewId, "dueDay", event.target.value)} /></label>
                       <label><span>Due time</span><input value={item.dueHour || ""} placeholder="11:59" inputMode="numeric" onChange={(event) => handleBulkPreviewChange(item.previewId, "dueHour", event.target.value)} /></label>
@@ -8268,11 +8269,11 @@ function App() {
           <h3 id="guided-entry-title">{["What is the assignment called?", "Which course is it for?", "When is it due?", "What is its priority?", "Would you like to add notes?", "Would you like to add related tasks to complete?", "Review your assignment"][guidedEntryStep]}</h3>
           {guidedEntryStep === 0 && <label>Assignment name<input autoFocus value={taskName} onChange={(event) => setTaskName(event.target.value)} /></label>}
           {guidedEntryStep === 1 && <div className="guided-course-step"><label>Course<select value={selectedCourse} onChange={(event) => { setSelectedCourse(event.target.value); setGuidedCourseError(""); }}><option value="">Select a course</option>{courses.map((course) => <option key={course} value={course}>{course}</option>)}</select></label><button type="button" className="btn btn-secondary" onClick={() => { setGuidedCourseCreationOpen((open) => !open); setGuidedCourseError(""); }}>+ Create New Course</button>{guidedCourseCreationOpen && <div className="guided-course-create"><label>Course name<input autoFocus value={guidedCourseName} onChange={(event) => { setGuidedCourseName(event.target.value); setGuidedCourseError(""); }} /></label><label>Course color<input type="color" value={guidedCourseColor} onChange={(event) => setGuidedCourseColor(event.target.value)} /></label>{guidedCourseError && <p className="guided-course-error" role="alert">{guidedCourseError}</p>}<div><button type="button" className="btn btn-secondary" onClick={() => { setGuidedCourseCreationOpen(false); setGuidedCourseError(""); }}>Cancel</button><button type="button" className="btn btn-primary" onClick={handleGuidedCourseCreate}>Create course</button></div></div>}</div>}
-          {guidedEntryStep === 2 && <div className="guided-entry-date">{renderDueDateField(dueMonth, dueDay, (month, day) => { setDueMonth(month); setDueDay(day); }, "guided-assignment-due-date")}<label>Time<input value={dueHour} inputMode="numeric" onChange={(event) => setDueHour(event.target.value)} /></label><label>AM/PM<select value={dueAmPm} onChange={(event) => setDueAmPm(event.target.value)}><option>AM</option><option>PM</option></select></label></div>}
+          {guidedEntryStep === 2 && <div className="guided-entry-date">{renderDueDateField(dueMonth, dueDay, dueYear, (month, day, year) => { setDueYear(year); setDueMonth(month); setDueDay(day); }, "guided-assignment-due-date")}<label>Time<input value={dueHour} inputMode="numeric" onChange={(event) => setDueHour(event.target.value)} /></label><label>AM/PM<select value={dueAmPm} onChange={(event) => setDueAmPm(event.target.value)}><option>AM</option><option>PM</option></select></label></div>}
           {guidedEntryStep === 3 && <label>Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="LOW">Low</option><option value="MED">Medium</option><option value="HIGH">High</option></select></label>}
           {guidedEntryStep === 4 && <label>Notes<textarea value={guidedNotes} onChange={(event) => setGuidedNotes(event.target.value)} rows="5" placeholder="Optional notes" /></label>}
           {guidedEntryStep === 5 && <><div className="guided-checklist-add"><input value={newSubtaskText} onChange={(event) => setNewSubtaskText(event.target.value)} placeholder="Related task to complete" /><button type="button" className="btn btn-secondary" onClick={handleAddDraftSubtask} disabled={!newSubtaskText.trim()}>Add</button></div>{draftSubtasks.length > 0 ? <ol className="creation-related-task-list">{draftSubtasks.map((item) => <li key={item.id}><input type="checkbox" checked={false} readOnly tabIndex="-1" aria-hidden="true" /><span>{item.text}</span><button type="button" className="subtask-remove-button" onClick={() => handleRemoveDraftSubtask(item.id)}>Remove</button></li>)}</ol> : <p className="subtask-form-hint">No related tasks added.</p>}</>}
-          {guidedEntryStep === 6 && <dl className="guided-entry-review"><div><dt>Name</dt><dd>{taskName || "Missing"}</dd></div><div><dt>Course</dt><dd>{selectedCourse || "Other"}</dd></div><div><dt>Due</dt><dd>{dueMonth && dueDay ? `${dueMonth}/${dueDay} at ${formatAssignmentTime(dueHour, dueAmPm)}` : "Missing"}</dd></div><div><dt>Priority</dt><dd>{{ LOW: "Low", MED: "Medium", HIGH: "High" }[priority]}</dd></div><div><dt>Notes</dt><dd>{guidedNotes || "None"}</dd></div><div><dt>Related tasks</dt><dd>{draftSubtasks.length} item{draftSubtasks.length === 1 ? "" : "s"}</dd></div></dl>}
+          {guidedEntryStep === 6 && <dl className="guided-entry-review"><div><dt>Name</dt><dd>{taskName || "Missing"}</dd></div><div><dt>Course</dt><dd>{selectedCourse || "Other"}</dd></div><div><dt>Due</dt><dd>{dueMonth && dueDay ? `${dueMonth}/${dueDay}/${dueYear} at ${formatAssignmentTime(dueHour, dueAmPm)}` : "Missing"}</dd></div><div><dt>Priority</dt><dd>{{ LOW: "Low", MED: "Medium", HIGH: "High" }[priority]}</dd></div><div><dt>Notes</dt><dd>{guidedNotes || "None"}</dd></div><div><dt>Related tasks</dt><dd>{draftSubtasks.length} item{draftSubtasks.length === 1 ? "" : "s"}</dd></div></dl>}
           <div className="guided-entry-actions">
             <button type="button" className="btn btn-secondary" onClick={() => { if (guidedEntryStep > 0) setGuidedEntryStep((step) => step - 1); else if (!taskName && !selectedCourse && !guidedNotes && draftSubtasks.length === 0 || window.confirm("Exit guided entry without saving?")) setGuidedEntryOpen(false); }}>{guidedEntryStep > 0 ? "Back" : "Exit"}</button>
             {guidedEntryStep > 3 && guidedEntryStep < 6 && <button type="button" className="btn btn-secondary" onClick={() => setGuidedEntryStep((step) => step + 1)}>Skip</button>}
@@ -8347,7 +8348,7 @@ function App() {
         </select>
       )}</div>}
 
-      {renderDueDateField(dueMonth, dueDay, (month, day) => { setDueMonth(month); setDueDay(day); }, `${formId}-assignment-due-date`)}
+      {renderDueDateField(dueMonth, dueDay, dueYear, (month, day, year) => { setDueYear(year); setDueMonth(month); setDueDay(day); }, `${formId}-assignment-due-date`)}
 
       <div className="assignment-form-row"><label>Due Time:</label>
       <div className="assignment-time-controls">
@@ -12967,7 +12968,7 @@ function App() {
                     </select>
                   </div>
 
-                  {renderDueDateField(editingTask.dueMonth, editingTask.dueDay, (month, day) => { handleEditFieldChange("dueMonth", month); handleEditFieldChange("dueDay", day); }, "edit-assignment-due-date")}
+                  {renderDueDateField(editingTask.dueMonth, editingTask.dueDay, editingTask.dueYear, (month, day, year) => { handleEditFieldChange("dueYear", year); handleEditFieldChange("dueMonth", month); handleEditFieldChange("dueDay", day); }, "edit-assignment-due-date")}
 
                   <div className="edit-field">
                     <label htmlFor="edit-assignment-due-time">Due Time</label>
@@ -13432,7 +13433,7 @@ function App() {
                 getCycleDayForDate(date, userSettings) !== copyCycleFilter
               }
               tileClassName={({ date, view }) => {
-                const key = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
                 const classNames = [];
                 if (copyDates.some((item) => item.key === key)) {
                   classNames.push("copy-date-selected");
@@ -13461,7 +13462,7 @@ function App() {
                   <p key={cycleDay}>
                     <strong>{cycleDay}:</strong>{" "}
                     {dates
-                      .map(({ month, day }) => `${monthNames[Number(month) - 1]} ${Number(day)}`)
+                      .map(({ year, month, day }) => `${monthNames[Number(month) - 1]} ${Number(day)}, ${year}`)
                       .join(", ")}
                   </p>
                 ))
